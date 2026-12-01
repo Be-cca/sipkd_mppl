@@ -21,24 +21,26 @@ const saveS = () => {
   } catch (e) {}
 };
 
-// --- Syarat Eligible Serdos & JAD 2026 (Juknis Serdos 2026 & Kepmendiktisaintek No. 39/M/KEP/2026) ---
+// --- Daftar Persyaratan Resmi Sesuai SOP Unika De La Salle Manado ---
 const SYARAT_2026 = {
+  // 1. SOP Prosedur Sertifikasi Dosen (Serdos)
   s: [
-    { t: 'Status Kepegawaian: Dosen Tetap & NUPTK Aktif di SISTER', j: 'SK Dosen Tetap & Kartu NUPTK' },
-    { t: 'Jabatan Akademik: Paling rendah Asisten Ahli tercatat di pangkalan data', j: 'SK Jabatan Akademik' },
-    { t: 'Masa Kerja: Minimal 2 tahun sejak TMT pengangkatan jabatan akademik pertama', j: 'SK TMT Pengangkatan Pertama' },
-    { t: 'Pemenuhan BKD/LKD: Memenuhi selama 4 semester berturut-turut di SISTER', j: 'Rekap LKD/BKD 4 Semester' },
-    { t: 'Sertifikat Pelatihan: PEKERTI dan/atau Applied Approach (AA) terdata di SISTER', j: 'Sertifikat PEKERTI / AA' },
-    { t: 'Karya Ilmiah / Seni: Min. 1 artikel Jurnal Nasional Terakreditasi / Internasional Bereputasi (non-predator)', j: 'Bukti Publikasi Karya Ilmiah' },
-    { t: 'Status Tugas Belajar: Tidak sedang tugas belajar meninggalkan tugas jabatan akademik', j: 'Surat Keterangan Aktif Melaksanakan Tugas' }
+    { t: 'Pemenuhan BKD / LKD 4 semester berturut-turut di SISTER', j: 'Rekap BKD/LKD 4 Semester' },
+    { t: 'Sertifikat PEKERTI atau Applied Approach (AA)', j: 'Sertifikat PEKERTI / AA' },
+    { t: 'Karya Ilmiah Jurnal Nasional Terakreditasi (SINTA 1-6) / Internasional Bereputasi (non-predator) / Karya Seni', j: 'Bukti Publikasi Karya Ilmiah / Seni' },
+    { t: 'Penyusunan Portofolio dan PDD-UKTPT Dosen via SISTER-Layanan Serdos', j: 'Dokumen Portofolio & PDD-UKTPT' }
   ],
+  // 2. SOP Prosedur Pengurusan Kenaikan Jabatan Akademik Dosen (JAD)
   j: [
-    { t: 'Ikatan Kerja & Keaktifan: Dosen Tetap Aktif Tridharma (tidak cuti/tubel meninggalkan tugas)', j: 'Surat Keterangan Aktif Tridharma' },
-    { t: 'Masa Kerja Jabatan: Min. 2 tahun sejak TMT SK Jabatan terakhir (atau 1 tahun untuk pengangkatan pertama)', j: 'SK Jabatan Akademik Terakhir' },
-    { t: 'Pemenuhan BKD/LKD: Status Memenuhi selama 4 semester terakhir berturut-turut di SISTER BKD', j: 'Rekap LKD/BKD 4 Semester' },
-    { t: 'Angka Kredit (AK) & Kinerja: Memenuhi AK Kumulatif (konversi SKP) & proporsi unsur penelitian jenjang tujuan', j: 'Dokumen SKP & Penilaian Angka Kredit (PAK)' },
-    { t: 'Integritas Akademik: Surat persetujuan Senat PT & lolos verifikasi Komite Integritas Akademik (KIA)', j: 'Surat Pertimbangan Senat & Lolos KIA' },
-    { t: 'Syarat Khusus Jenjang Tujuan: Ijazah minimal (S2/S3) & publikasi sesuai jenjang (SINTA / Scopus / WoS)', j: 'Ijazah Terakhir & Bukti Jurnal Jenjang Tujuan' }
+    { t: 'Copy Ijazah dan transkrip yang dilegalisir (SK penyetaraan DIKTI bagi lulusan luar negeri)', j: 'Copy Ijazah & Transkrip Legalisir' },
+    { t: 'Copy SK Dosen Tetap', j: 'Copy SK Dosen Tetap' },
+    { t: 'Laporan BKD 2 Semester (Asisten Ahli) / 4 Semester (Lektor, Lektor Kepala, Guru Besar)', j: 'Laporan BKD (2 atau 4 Semester)' },
+    { t: 'Formulir DUPAK (hasil konsultasi dengan BAAD)', j: 'Formulir DUPAK' },
+    { t: 'Sasaran Kinerja Pegawai (SKP) 2 tahun terakhir', j: 'SKP 2 Tahun Terakhir' },
+    { t: 'Surat Pernyataan Keabsahan Karya Ilmiah', j: 'Surat Pernyataan Keabsahan Karya Ilmiah' },
+    { t: 'Dokumen Uji Similarity karya ilmiah', j: 'Dokumen Uji Similarity' },
+    { t: 'Dokumen Bukti Korespondensi jurnal', j: 'Dokumen Bukti Korespondensi' },
+    { t: 'Surat Rekomendasi Senat (Fakultas/Universitas) & Rekomendasi Tim Komite Integritas Akademik (KIA)', j: 'Surat Rekomendasi Senat & Tim KIA' }
   ]
 };
 
