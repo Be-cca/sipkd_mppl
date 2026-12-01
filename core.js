@@ -21,6 +21,43 @@ const saveS = () => {
   } catch (e) {}
 };
 
+// --- Pastikan 2 Akun Dosen Demo (1 Eligible & 1 Belum Eligible) Selalu Tersedia ---
+const ensureDemoDosen = () => {
+  if (typeof D === 'undefined' || !Array.isArray(D.dos)) return;
+
+  // 1. Akun Dosen ELIGIBLE (bisa melengkapi berkas Serdos & JAD)
+  let dElig = D.dos.find(x => String(x.id) === '0412038801');
+  if (dElig) {
+    dElig.elig = true;
+  } else {
+    D.dos.unshift({
+      id: '0412038801',
+      n: 'Dr. Ratna Wulandari, M.Si.',
+      pr: 'Teknik Sipil',
+      jab: 'Lektor',
+      hp: '081234567890',
+      elig: true
+    });
+  }
+
+  // 2. Akun Dosen BELUM ELIGIBLE (tidak perlu melengkapi berkas)
+  let dNonElig = D.dos.find(x => String(x.id) === '0419089202' || x.n.toLowerCase().includes('maria lumentut'));
+  if (dNonElig) {
+    dNonElig.id = '0419089202';
+    dNonElig.jab = 'Tenaga Pengajar';
+    dNonElig.elig = false;
+  } else {
+    D.dos.push({
+      id: '0419089202',
+      n: 'Maria Lumentut, S.Pd., M.Pd.',
+      pr: 'Teknik Informatika',
+      jab: 'Tenaga Pengajar',
+      hp: '081298765432',
+      elig: false
+    });
+  }
+};
+
 // --- Ikon SVG ---
 const IC = {
   home: '<path d="M3 11l9-8 9 8v9h-6v-6H9v6H3z"/>',
@@ -147,6 +184,7 @@ const save = () => {
 const resetD = () => {
   try { localStorage.removeItem(K); } catch (e) {}
   D = seed();
+  ensureDemoDosen();
   save();
   S.role = null;
   S.me = null;
@@ -173,7 +211,11 @@ const SYs = (id, k) => D.sy[k].map(x => {
 
 const pr = (id, k) => SYs(id, k).filter(x => x[0] == 'g').length;
 const el = (id, k) => pr(id, k) == D.sy[k].length;
-const es = (id, k) => el(id, k) ? 'Eligible' : pr(id, k) ? 'Proses' : 'Belum';
+const es = (id, k) => {
+  const d = D.dos.find(x => x.id == id);
+  if (d && (d.elig === false || d.jab === 'Tenaga Pengajar')) return 'Belum';
+  return el(id, k) ? 'Eligible' : pr(id, k) ? 'Proses' : 'Belum';
+};
 const pct = id => Math.round((pr(id, 's') + pr(id, 'j')) / (D.sy.s.length + D.sy.j.length) * 100);
 
 const dl = k => Math.ceil((new Date(D.dl[k] + 'T23:59:59') - Date.now()) / 864e5);
@@ -210,6 +252,7 @@ const AKUN_KHUSUS = [
 
 const lgin = e => {
   e.preventDefault();
+  ensureDemoDosen();
   const u = $('#u').value.trim();
   const p = $('#p').value;
   if (!u || !p) return toast('Isi NIDN/NUPTK dan kata sandi');
@@ -281,6 +324,7 @@ const akunBox = (n, s, b) => c('', `
 const P = {};
 
 function draw(keepScroll = false) {
+  ensureDemoDosen();
   const r = S.role;
   $('#lg').style.display = r ? 'none' : 'grid';
   $('#app').style.display = r ? 'grid' : 'none';
@@ -318,6 +362,7 @@ function draw(keepScroll = false) {
 }
 
 // --- Sinkronisasi Otomatis Real-Time ---
+ensureDemoDosen();
 if (typeof pullCloud === 'function') {
   pullCloud();
   setInterval(pullCloud, 2000);
