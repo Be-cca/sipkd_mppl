@@ -245,8 +245,16 @@ P.dosen = {
     const m = me(), i = m.id, eligible = isDosenEligible(m);
     const kel = cekPelengkapanEligible(i);
 
+    // Hitung gabungan Serdos + JAD untuk kartu "Kelengkapan Persyaratan Serdos dan JAD"
+    const totalGabungan = kel.totalS + kel.totalJ;
+    const verifGabungan = kel.verifS + kel.verifJ;
+    const waitGabungan  = kel.waitS + kel.waitJ;
+    const remGabungan   = kel.remS + kel.remJ;
+
+    const pAll = Math.min(100, Math.round((verifGabungan / totalGabungan) * 100));
+    const qAll = Math.min(100, Math.round(((verifGabungan + waitGabungan) / totalGabungan) * 100));
+
     const pS = Math.min(100, Math.round((kel.verifS / kel.totalS) * 100));
-    const qS = Math.min(100, Math.round(((kel.verifS + kel.waitS) / kel.totalS) * 100));
     const pJ = Math.min(100, Math.round((kel.verifJ / kel.totalJ) * 100));
 
     // Banner khusus untuk akun BELUM ELIGIBLE (pelengkapan & tunggu periode berikutnya)
@@ -298,15 +306,15 @@ P.dosen = {
     return ['Selamat datang', m.n, `
       <div class="grid">
         ${bannerBelumEligible}
-        ${c('Pelengkapan Eligible Serdos 2026', `
+        ${c('Kelengkapan Persyaratan Serdos dan JAD', `
           <div style="display:flex;gap:22px;align-items:center">
-            <div class="donut" style="background:conic-gradient(var(--g) 0 ${pS}%,var(--y) 0 ${qS}%,var(--b) 0)">
-              <b>${pS}%<br><small>lengkap</small></b>
+            <div class="donut" style="background:conic-gradient(var(--g) 0 ${pAll}%,var(--y) 0 ${qAll}%,var(--b) 0)">
+              <b>${pAll}%<br><small>lengkap</small></b>
             </div>
             <div>
-              <p><i class="k" style="background:var(--g)"></i>${kel.verifS} Terverifikasi</p>
-              <p><i class="k" style="background:var(--y)"></i>${kel.waitS} Menunggu verifikasi</p>
-              <p><i class="k" style="background:var(--b)"></i>${kel.remS} Belum/ditolak</p>
+              <p><i class="k" style="background:var(--g)"></i>${verifGabungan} Terverifikasi</p>
+              <p><i class="k" style="background:var(--y)"></i>${waitGabungan} Menunggu verifikasi</p>
+              <p><i class="k" style="background:var(--b)"></i>${remGabungan} Belum/ditolak</p>
             </div>
           </div>`)}
         ${c('Sertifikasi Dosen (Serdos 2026) ' + badgeSerdos, `
