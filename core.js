@@ -23,11 +23,11 @@ const saveS = () => {
 // --- TAHAP 1: Syarat Eligible (Untuk Dosen Belum Eligible) ---
 const SYARAT_ELIGIBLE = {
   s: [
-    { t: 'Status Kepegawaian: Dosen Tetap & NUPTK Aktif di SISTER', j: 'SK Dosen Tetap & Kartu NUPTK' },
+    { t: 'Status Kepegawaian: Dosen Tetap & NUPTK aktif di SISTER', j: 'SK Dosen Tetap & Kartu NUPTK' },
     { t: 'Jabatan Akademik & Masa Kerja: Min. Asisten Ahli dengan masa kerja 2 tahun', j: 'SK Jabatan Akademik & TMT Pertama' },
     { t: 'Pemenuhan BKD / LKD 4 semester berturut-turut di SISTER', j: 'Rekap LKD/BKD 4 Semester' },
     { t: 'Sertifikat Pelatihan PEKERTI atau Applied Approach (AA)', j: 'Sertifikat PEKERTI / AA' },
-    { t: 'Karya Ilmiah minimal pada Jurnal Nasional Terakreditasi (SINTA 1–6) / Internasional / Karya Seni', j: 'Bukti Publikasi Karya Ilmiah Awal' }
+    { t: 'Karya Ilmiah minimal pada Jurnal Nasional Terakreditasi (SINTA 1-6) / Internasional / Karya Seni', j: 'Bukti Publikasi Karya Ilmiah Awal' }
   ],
   j: [
     { t: 'Ikatan Kerja & Keaktifan: Dosen Tetap Aktif Tridharma (tidak cuti/tubel meninggalkan tugas)', j: 'Surat Keterangan Aktif Tridharma' },
@@ -65,7 +65,7 @@ const getSyaratDosen = (id, k) => {
   return (D.sy && D.sy[k] && D.sy[k].length) ? D.sy[k] : (SYARAT_PENGURUSAN[k] || []);
 };
 
-// --- Pastikan 2 Akun Dosen Demo & Daftar Syarat Tersedia ---
+// Pastikan 2 Akun Dosen Demo & Daftar Syarat Tersedia
 const ensureDemoDosen = () => {
   if (typeof D === 'undefined' || !Array.isArray(D.dos)) return;
 
@@ -73,7 +73,6 @@ const ensureDemoDosen = () => {
   if (D.sy.s.length === 0) D.sy.s = SYARAT_PENGURUSAN.s.map(x => ({ ...x }));
   if (D.sy.j.length === 0) D.sy.j = SYARAT_PENGURUSAN.j.map(x => ({ ...x }));
 
-  // 1. Akun Dosen ELIGIBLE (Tahap 2: melengkapi syarat pengurusan Serdos & JAD)
   let dElig = D.dos.find(x => String(x.id) === '0412038801');
   if (dElig) {
     dElig.elig = true;
@@ -88,7 +87,6 @@ const ensureDemoDosen = () => {
     });
   }
 
-  // 2. Akun Dosen BELUM ELIGIBLE (Tahap 1: melengkapi syarat eligible awal)
   let dNonElig = D.dos.find(x => String(x.id) === '0419089202' || x.n.toLowerCase().includes('maria lumentut'));
   if (dNonElig) {
     dNonElig.id = '0419089202';
@@ -106,7 +104,7 @@ const ensureDemoDosen = () => {
   }
 };
 
-// --- Ikon SVG ---
+// Ikon SVG
 const IC = {
   home: '<path d="M3 11l9-8 9 8v9h-6v-6H9v6H3z"/>',
   ok:   '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
@@ -167,14 +165,14 @@ const togNav = open => {
   ov.classList.toggle('on', show);
 };
 
-// --- Komponen UI Bersama ---
+// Komponen UI Bersama
 const DOT = { g: '✓', y: '…', r: '!' };
 const c = (t, b, x = '') => `<section class="c ${x}">${t ? `<h3>${t}</h3>` : ''}${b}</section>`;
 const bd = (t, k = '') => `<span class="bd ${k}">${t}</span>`;
 const bar = (p, col) => `<div class="bar"><i style="width:${p}%${col ? ';background:' + col : ''}"></i></div>`;
 const li = (k, t, s, r = '') => `<div class="li"><span class="dot ${k}">${DOT[k] || '•'}</span><div><b>${t}</b><small>${s}</small></div>${r}</div>`;
 const st = a => `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${a.map(([l, v]) => c('', `<div class="st"><span>${l}</span><b>${v}</b></div>`)).join('')}</div>`;
-const tabs = (a, k) => `<div class="tabs">${a.map(([v, l]) => `<button class="${(S.tab[k] \vert{}\vert{} a[0][0]) == v ? 'on' : ''}" onclick="S.tab['${k}']='${v}';draw()">${l}</button>`).join('')}</div>`;
+const tabs = (a, k) => `<div class="tabs">${a.map(([v, l]) => `<button class="${(S.tab[k] || a[0][0]) == v ? 'on' : ''}" onclick="S.tab['${k}']='${v}';draw()">${l}</button>`).join('')}</div>`;
 const fd = (l, ph, t = 'text') => `<label>${l}</label><input type="${t}" placeholder="${ph}">`;
 const sel = (l, a) => `<label>${l}</label><select>${a.map(o => `<option>${o}</option>`).join('')}</select>`;
 const fi = (l, id, ph, t = 'text', v = '') => `<label>${l}</label><input id="${id}" type="${t}" placeholder="${ph}" value="${v}">`;
@@ -213,15 +211,15 @@ const bye = () => modal(`
 `);
 
 const contact = c('Hubungi admin BAAD', `
-  <p>+62 812-0000-0000<br><small class="note">Senin–Jumat · 08.00–16.00</small></p>
+  <p>+62 812-0000-0000<br><small class="note">Senin-Jumat · 08.00-16.00</small></p>
   <div style="margin-top:8px">
-    <button class="btn w" onclick="toast('Membuka WhatsApp…')">WhatsApp</button>
-    <button class="btn w" onclick="toast('Membuka Telegram…')">Telegram</button>
-    <button class="btn w" onclick="toast('Membuka email…')">Email</button>
+    <button class="btn w" onclick="toast('Membuka WhatsApp...')">WhatsApp</button>
+    <button class="btn w" onclick="toast('Membuka Telegram...')">Telegram</button>
+    <button class="btn w" onclick="toast('Membuka email...')">Email</button>
   </div>
 `);
 
-// --- Helper Data, Sinkronisasi Cloud, Log, & Perhitungan ---
+// Helper Data, Sinkronisasi Cloud, Log, & Perhitungan
 const save = () => {
   try { localStorage.setItem(K, JSON.stringify(D)); } catch (e) {}
   if (typeof pushCloud === 'function') pushCloud();
@@ -339,4 +337,80 @@ const lgin = e => {
 
 const stt = () => st([
   ['Total Dosen', D.dos.length],
-  ['Dosen Eligible', D.dos.filter(
+  ['Dosen Eligible', D.dos.filter(d => d.elig !== false).length],
+  ['Belum Eligible', D.dos.filter(d => d.elig === false).length],
+  ['Berkas Menunggu', D.ber.filter(b => b.s == 'Menunggu').length]
+]);
+
+const rep = () => {
+  const PR = [...new Set(D.dos.map(d => d.pr))];
+  return ['Laporan', 'Pantau dan cetak', `
+    <div class="grid">
+      ${c('Kelengkapan Persyaratan per Prodi', PR.map(n => {
+        const a = D.dos.filter(d => d.pr == n);
+        const p = Math.round(a.reduce((s, d) => s + pct(d.id), 0) / a.length);
+        return `<p style="margin-top:10px"><b>${n}</b><span style="float:right">${p}%</span></p>${bar(p, p < 65 ? '#C2570C' : '')}`;
+      }).join('') || '<p class="note">Belum ada data.</p>')}
+      ${c('Cetak dan Ekspor', `
+        <p class="note" style="margin:0 0 8px">Rekap eligibilitas dan kelengkapan berkas.</p>
+        <button class="btn" onclick="print()">Cetak / PDF</button>
+        <button class="btn w" onclick="ex()">Ekspor Excel (CSV)</button>
+      `)}
+    </div>
+  `];
+};
+
+const akunBox = (n, s, b) => c('', `
+  <div class="li">
+    <span class="dot g" style="width:54px;height:54px;background:var(--g);color:#fff">${n[0]}</span>
+    <div><b>${n}</b><small>${s}</small></div>
+    ${bd(b, 'g')}
+  </div>
+`);
+
+// Render Utama
+const P = {};
+
+function draw(keepScroll = false) {
+  ensureDemoDosen();
+  const r = S.role;
+  $('#lg').style.display = r ? 'none' : 'grid';
+  $('#app').style.display = r ? 'grid' : 'none';
+
+  if (!r) {
+    togNav(false);
+    togPw(false);
+    if ($('#u') && !$('#u').value) $('#p').value = '';
+    return;
+  }
+
+  const n = NAV[r];
+  const u = r == 'dosen' ? [me().n, 'Dosen · ' + me().pr] : U[r];
+  if (!n.some(x => x[0] == S.pg)) S.pg = n[0][0];
+  saveS();
+
+  const [a, b, h] = P[r][S.pg]();
+
+  $('#nv').innerHTML = n.map(([k, l, i]) =>
+    `<button class="${k == S.pg ? 'on' : ''}" onclick="S.pg='${k}';togNav(false);draw()">${ic(i)}${l}</button>`
+  ).join('');
+
+  $('#me').innerHTML = `<b>${u[0]}</b><br>${u[1]}`;
+
+  $('#hd').innerHTML = `
+    <div class="hd-l">
+      <button type="button" class="mbtn" aria-label="Buka Menu" onclick="togNav()">${ic('menu')}</button>
+      <div><small>${a}</small><h1>${b}</h1></div>
+    </div>
+    <img src="${LOGO}" alt="Logo">
+  `;
+
+  $('#bd').innerHTML = h;
+  if (!keepScroll) scrollTo(0, 0);
+}
+
+ensureDemoDosen();
+if (typeof pullCloud === 'function') {
+  pullCloud();
+  setInterval(pullCloud, 2000);
+}
