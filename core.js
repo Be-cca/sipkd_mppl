@@ -1,4 +1,4 @@
-/* core.js: sesi login persisten saat refresh, drawer mobile, tombol lihat sandi, dan sinkronisasi cloud */
+/* core.js: sesi login persisten saat refresh, drawer mobile, tombol lihat sandi, syarat 2026, dan sinkronisasi cloud */
 
 const LOGO = document.querySelector('img').src;
 const $ = s => document.querySelector(s);
@@ -21,11 +21,37 @@ const saveS = () => {
   } catch (e) {}
 };
 
-// --- Pastikan 2 Akun Dosen Demo (1 Eligible & 1 Belum Eligible) Selalu Tersedia ---
+// --- Syarat Eligible Serdos & JAD 2026 (Juknis Serdos 2026 & Kepmendiktisaintek No. 39/M/KEP/2026) ---
+const SYARAT_2026 = {
+  s: [
+    { t: 'Status Kepegawaian: Dosen Tetap & NUPTK Aktif di SISTER', j: 'SK Dosen Tetap & Kartu NUPTK' },
+    { t: 'Jabatan Akademik: Paling rendah Asisten Ahli tercatat di pangkalan data', j: 'SK Jabatan Akademik' },
+    { t: 'Masa Kerja: Minimal 2 tahun sejak TMT pengangkatan jabatan akademik pertama', j: 'SK TMT Pengangkatan Pertama' },
+    { t: 'Pemenuhan BKD/LKD: Memenuhi selama 4 semester berturut-turut di SISTER', j: 'Rekap LKD/BKD 4 Semester' },
+    { t: 'Sertifikat Pelatihan: PEKERTI dan/atau Applied Approach (AA) terdata di SISTER', j: 'Sertifikat PEKERTI / AA' },
+    { t: 'Karya Ilmiah / Seni: Min. 1 artikel Jurnal Nasional Terakreditasi / Internasional Bereputasi (non-predator)', j: 'Bukti Publikasi Karya Ilmiah' },
+    { t: 'Status Tugas Belajar: Tidak sedang tugas belajar meninggalkan tugas jabatan akademik', j: 'Surat Keterangan Aktif Melaksanakan Tugas' }
+  ],
+  j: [
+    { t: 'Ikatan Kerja & Keaktifan: Dosen Tetap Aktif Tridharma (tidak cuti/tubel meninggalkan tugas)', j: 'Surat Keterangan Aktif Tridharma' },
+    { t: 'Masa Kerja Jabatan: Min. 2 tahun sejak TMT SK Jabatan terakhir (atau 1 tahun untuk pengangkatan pertama)', j: 'SK Jabatan Akademik Terakhir' },
+    { t: 'Pemenuhan BKD/LKD: Status Memenuhi selama 4 semester terakhir berturut-turut di SISTER BKD', j: 'Rekap LKD/BKD 4 Semester' },
+    { t: 'Angka Kredit (AK) & Kinerja: Memenuhi AK Kumulatif (konversi SKP) & proporsi unsur penelitian jenjang tujuan', j: 'Dokumen SKP & Penilaian Angka Kredit (PAK)' },
+    { t: 'Integritas Akademik: Surat persetujuan Senat PT & lolos verifikasi Komite Integritas Akademik (KIA)', j: 'Surat Pertimbangan Senat & Lolos KIA' },
+    { t: 'Syarat Khusus Jenjang Tujuan: Ijazah minimal (S2/S3) & publikasi sesuai jenjang (SINTA / Scopus / WoS)', j: 'Ijazah Terakhir & Bukti Jurnal Jenjang Tujuan' }
+  ]
+};
+
+// --- Pastikan 2 Akun Dosen Demo & Syarat 2026 Tersedia ---
 const ensureDemoDosen = () => {
   if (typeof D === 'undefined' || !Array.isArray(D.dos)) return;
 
-  // 1. Akun Dosen ELIGIBLE (bisa melengkapi berkas Serdos & JAD)
+  // Sinkronkan daftar persyaratan 2026 ke D.sy jika masih memakai daftar lama (< 6 item)
+  if (!D.sy) D.sy = { s: [], j: [] };
+  if (D.sy.s.length < SYARAT_2026.s.length) D.sy.s = SYARAT_2026.s.map(x => ({ ...x }));
+  if (D.sy.j.length < SYARAT_2026.j.length) D.sy.j = SYARAT_2026.j.map(x => ({ ...x }));
+
+  // 1. Akun Dosen ELIGIBLE (siap mengikuti Serdos & JAD)
   let dElig = D.dos.find(x => String(x.id) === '0412038801');
   if (dElig) {
     dElig.elig = true;
@@ -40,7 +66,7 @@ const ensureDemoDosen = () => {
     });
   }
 
-  // 2. Akun Dosen BELUM ELIGIBLE (tidak perlu melengkapi berkas)
+  // 2. Akun Dosen BELUM ELIGIBLE (sedang melengkapi berkas syarat 2026 untuk periode berikutnya)
   let dNonElig = D.dos.find(x => String(x.id) === '0419089202' || x.n.toLowerCase().includes('maria lumentut'));
   if (dNonElig) {
     dNonElig.id = '0419089202';
@@ -203,9 +229,9 @@ const fb = (id, t) => D.ber.filter(b => b.d == id && b.t == t).pop();
 const SYs = (id, k) => D.sy[k].map(x => {
   if (!x.j) return ['g', x.t, 'Terverifikasi'];
   const b = fb(id, x.j);
-  if (!b) return ['r', x.t, 'Berkas belum diunggah'];
-  if (b.s == 'Terverifikasi') return ['g', x.t, 'Terverifikasi'];
-  if (b.s == 'Menunggu') return ['y', x.t, 'Menunggu verifikasi'];
+  if (!b) return ['r', x.t, 'Belum diunggah (' + x.j + ')'];
+  if (b.s == 'Terverifikasi') return ['g', x.t, 'Terverifikasi · ' + b.f];
+  if (b.s == 'Menunggu') return ['y', x.t, 'Menunggu verifikasi · ' + b.f];
   return ['r', x.t, 'Ditolak: ' + (b.c || 'unggah ulang')];
 });
 
@@ -213,7 +239,9 @@ const pr = (id, k) => SYs(id, k).filter(x => x[0] == 'g').length;
 const el = (id, k) => pr(id, k) == D.sy[k].length;
 const es = (id, k) => {
   const d = D.dos.find(x => x.id == id);
-  if (d && (d.elig === false || d.jab === 'Tenaga Pengajar')) return 'Belum';
+  if (d && d.elig === false) {
+    return el(id, k) ? 'Siap Periode Berikutnya' : (pr(id, k) > 0 ? 'Melengkapi Syarat' : 'Belum Eligible');
+  }
   return el(id, k) ? 'Eligible' : pr(id, k) ? 'Proses' : 'Belum';
 };
 const pct = id => Math.round((pr(id, 's') + pr(id, 'j')) / (D.sy.s.length + D.sy.j.length) * 100);
@@ -224,7 +252,7 @@ const dlb = k => {
   return bd(n < 0 ? 'Ditutup' : n + ' hari lagi', n < 0 ? 'r' : '');
 };
 
-const kb = v => v == 'Eligible' ? 'g' : v == 'Belum' ? 'r' : '';
+const kb = v => (v == 'Eligible' || v == 'Siap Periode Berikutnya') ? 'g' : v == 'Belum Eligible' || v == 'Belum' ? 'r' : '';
 const VT = { m: ['Menunggu', 'Menunggu'], d: ['Disetujui', 'Terverifikasi'], t: ['Ditolak', 'Ditolak'] };
 const PRODI = ['Teknik Sipil', 'Teknik Informatika', 'Manajemen', 'Pendidikan Guru'];
 
@@ -257,7 +285,6 @@ const lgin = e => {
   const p = $('#p').value;
   if (!u || !p) return toast('Isi NIDN/NUPTK dan kata sandi');
 
-  // 1. Cek akun Admin BAAD atau WR 1
   const khusus = AKUN_KHUSUS.find(a => a.id.toLowerCase() === u.toLowerCase());
   if (khusus) {
     if (khusus.pass !== p) return toast('Kata sandi salah');
@@ -269,7 +296,6 @@ const lgin = e => {
     return;
   }
 
-  // 2. Cek akun Dosen di database D.dos
   const d = D.dos.find(x => String(x.id).toLowerCase() === u.toLowerCase());
   if (d) {
     const sandiDosen = d.pw || d.p || 'demo1234';
