@@ -1,10 +1,9 @@
-/* core.js: sesi login persisten saat refresh, drawer mobile, tombol lihat sandi, syarat 2026, dan sinkronisasi cloud */
+/* core.js: sesi login persisten, pemisahan Syarat Eligible (Tahap 1) & Syarat Pengurusan (Tahap 2) */
 
 const LOGO = document.querySelector('img').src;
 const $ = s => document.querySelector(s);
 const SK = 'sipkd_sesi_v1';
 
-// Muat sesi login tersimpan agar tidak keluar saat halaman di-refresh
 let _savedS = {};
 try { _savedS = JSON.parse(localStorage.getItem(SK)) || {}; } catch (e) {}
 const S = {
@@ -21,16 +20,30 @@ const saveS = () => {
   } catch (e) {}
 };
 
-// --- Daftar Persyaratan Resmi Sesuai SOP Unika De La Salle Manado ---
-const SYARAT_2026 = {
-  // 1. SOP Prosedur Sertifikasi Dosen (Serdos)
+// --- TAHAP 1: Syarat Eligible (Untuk Dosen Belum Eligible) ---
+const SYARAT_ELIGIBLE = {
   s: [
-    { t: 'Pemenuhan BKD / LKD 4 semester berturut-turut di SISTER', j: 'Rekap BKD/LKD 4 Semester' },
-    { t: 'Sertifikat PEKERTI atau Applied Approach (AA)', j: 'Sertifikat PEKERTI / AA' },
-    { t: 'Karya Ilmiah Jurnal Nasional Terakreditasi (SINTA 1-6) / Internasional Bereputasi (non-predator) / Karya Seni', j: 'Bukti Publikasi Karya Ilmiah / Seni' },
-    { t: 'Penyusunan Portofolio dan PDD-UKTPT Dosen via SISTER-Layanan Serdos', j: 'Dokumen Portofolio & PDD-UKTPT' }
+    { t: 'Status Kepegawaian: Dosen Tetap & NUPTK Aktif di SISTER', j: 'SK Dosen Tetap & Kartu NUPTK' },
+    { t: 'Jabatan Akademik & Masa Kerja: Min. Asisten Ahli dengan masa kerja 2 tahun', j: 'SK Jabatan Akademik & TMT Pertama' },
+    { t: 'Pemenuhan BKD / LKD 4 semester berturut-turut di SISTER', j: 'Rekap LKD/BKD 4 Semester' },
+    { t: 'Sertifikat Pelatihan PEKERTI atau Applied Approach (AA)', j: 'Sertifikat PEKERTI / AA' },
+    { t: 'Karya Ilmiah minimal pada Jurnal Nasional Terakreditasi (SINTA 1–6) / Internasional / Karya Seni', j: 'Bukti Publikasi Karya Ilmiah Awal' }
   ],
-  // 2. SOP Prosedur Pengurusan Kenaikan Jabatan Akademik Dosen (JAD)
+  j: [
+    { t: 'Ikatan Kerja & Keaktifan: Dosen Tetap Aktif Tridharma (tidak cuti/tubel meninggalkan tugas)', j: 'Surat Keterangan Aktif Tridharma' },
+    { t: 'Masa Kerja Jabatan: Min. 2 tahun sejak TMT SK Jabatan terakhir (atau 1 tahun pengangkatan pertama)', j: 'SK Jabatan Akademik Terakhir' },
+    { t: 'Pemenuhan BKD / LKD 4 semester terakhir berturut-turut di SISTER BKD', j: 'Rekap LKD/BKD 4 Semester' },
+    { t: 'Kualifikasi Pendidikan Minimal sesuai jenjang tujuan (S2 untuk AA/Lektor, S3 untuk LK/GB)', j: 'Copy Ijazah Terakhir' }
+  ]
+};
+
+// --- TAHAP 2: Syarat Pengurusan Serdos & Kenaikan JAD (Untuk Dosen Sudah Eligible) ---
+const SYARAT_PENGURUSAN = {
+  s: [
+    { t: 'Input & Verifikasi Karya Ilmiah pada SISTER-Layanan Serdos', j: 'Bukti Input Karya Ilmiah SISTER' },
+    { t: 'Penyusunan Dokumen Portofolio & PDD-UKTPT Dosen', j: 'Dokumen Portofolio & PDD-UKTPT' },
+    { t: 'Kelengkapan Penilaian Persepsional (Dekan, 3 Dosen Sejawat, 5 Mahasiswa)', j: 'Rekap Penilaian Persepsional' }
+  ],
   j: [
     { t: 'Copy Ijazah dan transkrip yang dilegalisir (SK penyetaraan DIKTI bagi lulusan luar negeri)', j: 'Copy Ijazah & Transkrip Legalisir' },
     { t: 'Copy SK Dosen Tetap', j: 'Copy SK Dosen Tetap' },
@@ -40,20 +53,27 @@ const SYARAT_2026 = {
     { t: 'Surat Pernyataan Keabsahan Karya Ilmiah', j: 'Surat Pernyataan Keabsahan Karya Ilmiah' },
     { t: 'Dokumen Uji Similarity karya ilmiah', j: 'Dokumen Uji Similarity' },
     { t: 'Dokumen Bukti Korespondensi jurnal', j: 'Dokumen Bukti Korespondensi' },
-    { t: 'Surat Rekomendasi Senat (Fakultas/Universitas) & Rekomendasi Tim Komite Integritas Akademik (KIA)', j: 'Surat Rekomendasi Senat & Tim KIA' }
+    { t: 'Surat Rekomendasi Senat (Fakultas/Universitas) & Tim KIA', j: 'Surat Rekomendasi Senat & Tim KIA' }
   ]
 };
 
-// --- Pastikan 2 Akun Dosen Demo & Syarat 2026 Tersedia ---
+// Helper mengambil daftar syarat sesuai status eligibilitas dosen
+const getSyaratDosen = (id, k) => {
+  const d = (typeof D !== 'undefined' && Array.isArray(D.dos)) ? D.dos.find(x => String(x.id) === String(id)) : null;
+  const elig = d ? (typeof d.elig === 'boolean' ? d.elig : d.jab !== 'Tenaga Pengajar') : true;
+  if (!elig) return SYARAT_ELIGIBLE[k] || [];
+  return (D.sy && D.sy[k] && D.sy[k].length) ? D.sy[k] : (SYARAT_PENGURUSAN[k] || []);
+};
+
+// --- Pastikan 2 Akun Dosen Demo & Daftar Syarat Tersedia ---
 const ensureDemoDosen = () => {
   if (typeof D === 'undefined' || !Array.isArray(D.dos)) return;
 
-  // Sinkronkan daftar persyaratan 2026 ke D.sy jika masih memakai daftar lama (< 6 item)
   if (!D.sy) D.sy = { s: [], j: [] };
-  if (D.sy.s.length < SYARAT_2026.s.length) D.sy.s = SYARAT_2026.s.map(x => ({ ...x }));
-  if (D.sy.j.length < SYARAT_2026.j.length) D.sy.j = SYARAT_2026.j.map(x => ({ ...x }));
+  if (D.sy.s.length === 0) D.sy.s = SYARAT_PENGURUSAN.s.map(x => ({ ...x }));
+  if (D.sy.j.length === 0) D.sy.j = SYARAT_PENGURUSAN.j.map(x => ({ ...x }));
 
-  // 1. Akun Dosen ELIGIBLE (siap mengikuti Serdos & JAD)
+  // 1. Akun Dosen ELIGIBLE (Tahap 2: melengkapi syarat pengurusan Serdos & JAD)
   let dElig = D.dos.find(x => String(x.id) === '0412038801');
   if (dElig) {
     dElig.elig = true;
@@ -68,12 +88,12 @@ const ensureDemoDosen = () => {
     });
   }
 
-  // 2. Akun Dosen BELUM ELIGIBLE (sedang melengkapi berkas syarat 2026 untuk periode berikutnya)
+  // 2. Akun Dosen BELUM ELIGIBLE (Tahap 1: melengkapi syarat eligible awal)
   let dNonElig = D.dos.find(x => String(x.id) === '0419089202' || x.n.toLowerCase().includes('maria lumentut'));
   if (dNonElig) {
     dNonElig.id = '0419089202';
     dNonElig.jab = 'Tenaga Pengajar';
-    dNonElig.elig = false;
+    if (typeof dNonElig.elig !== 'boolean') dNonElig.elig = false;
   } else {
     D.dos.push({
       id: '0419089202',
@@ -100,7 +120,6 @@ const IC = {
 };
 const ic = n => `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg>`;
 
-// --- Menu & Profil per Role ---
 const NAV = {
   dosen: [
     ['beranda', 'Beranda', 'home'],
@@ -133,7 +152,6 @@ const U = {
   wr:    ['WR 1', 'Wakil Rektor 1 · Mode Pantau']
 };
 
-// --- Kontrol Drawer Sidebar Mobile ---
 const togNav = open => {
   const sb = $('aside');
   if (!sb) return;
@@ -156,7 +174,7 @@ const bd = (t, k = '') => `<span class="bd ${k}">${t}</span>`;
 const bar = (p, col) => `<div class="bar"><i style="width:${p}%${col ? ';background:' + col : ''}"></i></div>`;
 const li = (k, t, s, r = '') => `<div class="li"><span class="dot ${k}">${DOT[k] || '•'}</span><div><b>${t}</b><small>${s}</small></div>${r}</div>`;
 const st = a => `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${a.map(([l, v]) => c('', `<div class="st"><span>${l}</span><b>${v}</b></div>`)).join('')}</div>`;
-const tabs = (a, k) => `<div class="tabs">${a.map(([v, l]) => `<button class="${(S.tab[k] || a[0][0]) == v ? 'on' : ''}" onclick="S.tab['${k}']='${v}';draw()">${l}</button>`).join('')}</div>`;
+const tabs = (a, k) => `<div class="tabs">${a.map(([v, l]) => `<button class="${(S.tab[k] \vert{}\vert{} a[0][0]) == v ? 'on' : ''}" onclick="S.tab['${k}']='${v}';draw()">${l}</button>`).join('')}</div>`;
 const fd = (l, ph, t = 'text') => `<label>${l}</label><input type="${t}" placeholder="${ph}">`;
 const sel = (l, a) => `<label>${l}</label><select>${a.map(o => `<option>${o}</option>`).join('')}</select>`;
 const fi = (l, id, ph, t = 'text', v = '') => `<label>${l}</label><input id="${id}" type="${t}" placeholder="${ph}" value="${v}">`;
@@ -228,7 +246,7 @@ const dn = id => (D.dos.find(d => d.id == id) || { n: '(dihapus)' }).n;
 const me = () => D.dos.find(d => d.id == S.me) || D.dos[0];
 const fb = (id, t) => D.ber.filter(b => b.d == id && b.t == t).pop();
 
-const SYs = (id, k) => D.sy[k].map(x => {
+const SYs = (id, k) => getSyaratDosen(id, k).map(x => {
   if (!x.j) return ['g', x.t, 'Terverifikasi'];
   const b = fb(id, x.j);
   if (!b) return ['r', x.t, 'Belum diunggah (' + x.j + ')'];
@@ -238,15 +256,21 @@ const SYs = (id, k) => D.sy[k].map(x => {
 });
 
 const pr = (id, k) => SYs(id, k).filter(x => x[0] == 'g').length;
-const el = (id, k) => pr(id, k) == D.sy[k].length;
+const el = (id, k) => {
+  const list = getSyaratDosen(id, k);
+  return list.length > 0 && pr(id, k) === list.length;
+};
 const es = (id, k) => {
   const d = D.dos.find(x => x.id == id);
   if (d && d.elig === false) {
-    return el(id, k) ? 'Siap Periode Berikutnya' : (pr(id, k) > 0 ? 'Melengkapi Syarat' : 'Belum Eligible');
+    return el(id, k) ? 'Siap Periode Berikutnya' : (pr(id, k) > 0 ? 'Melengkapi Syarat Eligible' : 'Belum Eligible');
   }
-  return el(id, k) ? 'Eligible' : pr(id, k) ? 'Proses' : 'Belum';
+  return el(id, k) ? 'Lengkap' : pr(id, k) ? 'Proses' : 'Belum';
 };
-const pct = id => Math.round((pr(id, 's') + pr(id, 'j')) / (D.sy.s.length + D.sy.j.length) * 100);
+const pct = id => {
+  const tot = getSyaratDosen(id, 's').length + getSyaratDosen(id, 'j').length || 1;
+  return Math.round((pr(id, 's') + pr(id, 'j')) / tot * 100);
+};
 
 const dl = k => Math.ceil((new Date(D.dl[k] + 'T23:59:59') - Date.now()) / 864e5);
 const dlb = k => {
@@ -254,11 +278,10 @@ const dlb = k => {
   return bd(n < 0 ? 'Ditutup' : n + ' hari lagi', n < 0 ? 'r' : '');
 };
 
-const kb = v => (v == 'Eligible' || v == 'Siap Periode Berikutnya') ? 'g' : v == 'Belum Eligible' || v == 'Belum' ? 'r' : '';
+const kb = v => (v == 'Eligible' || v == 'Lengkap' || v == 'Siap Periode Berikutnya') ? 'g' : (v == 'Belum Eligible' || v == 'Belum') ? 'r' : '';
 const VT = { m: ['Menunggu', 'Menunggu'], d: ['Disetujui', 'Terverifikasi'], t: ['Ditolak', 'Ditolak'] };
 const PRODI = ['Teknik Sipil', 'Teknik Informatika', 'Manajemen', 'Pendidikan Guru'];
 
-// --- Toggle Tampilkan / Sembunyikan Kata Sandi ---
 const togPw = showForce => {
   const inp = $('#p');
   const icn = $('#eye-ic');
@@ -272,7 +295,6 @@ const togPw = showForce => {
   }
 };
 
-// --- Autentikasi Otomatis Berdasarkan NIDN / NUPTK ---
 const AKUN_KHUSUS = [
   { id: 'admin.baad', pass: 'demo1234', role: 'admin' },
   { id: '1985010101', pass: 'admin123', role: 'admin' },
@@ -317,81 +339,4 @@ const lgin = e => {
 
 const stt = () => st([
   ['Total Dosen', D.dos.length],
-  ['Eligible Serdos', D.dos.filter(d => el(d.id, 's')).length],
-  ['Eligible JAD', D.dos.filter(d => el(d.id, 'j')).length],
-  ['Berkas Menunggu', D.ber.filter(b => b.s == 'Menunggu').length]
-]);
-
-const rep = () => {
-  const PR = [...new Set(D.dos.map(d => d.pr))];
-  return ['Laporan', 'Pantau dan cetak', `
-    <div class="grid">
-      ${c('Kelengkapan Persyaratan per Prodi', PR.map(n => {
-        const a = D.dos.filter(d => d.pr == n);
-        const p = Math.round(a.reduce((s, d) => s + pct(d.id), 0) / a.length);
-        return `<p style="margin-top:10px"><b>${n}</b><span style="float:right">${p}%</span></p>${bar(p, p < 65 ? '#C2570C' : '')}`;
-      }).join('') || '<p class="note">Belum ada data.</p>')}
-      ${c('Cetak dan Ekspor', `
-        <p class="note" style="margin:0 0 8px">Rekap eligibilitas dan kelengkapan berkas.</p>
-        <button class="btn" onclick="print()">Cetak / PDF</button>
-        <button class="btn w" onclick="ex()">Ekspor Excel (CSV)</button>
-      `)}
-    </div>
-  `];
-};
-
-const akunBox = (n, s, b) => c('', `
-  <div class="li">
-    <span class="dot g" style="width:54px;height:54px;background:var(--g);color:#fff">${n[0]}</span>
-    <div><b>${n}</b><small>${s}</small></div>
-    ${bd(b, 'g')}
-  </div>
-`);
-
-// --- Render Utama ---
-const P = {};
-
-function draw(keepScroll = false) {
-  ensureDemoDosen();
-  const r = S.role;
-  $('#lg').style.display = r ? 'none' : 'grid';
-  $('#app').style.display = r ? 'grid' : 'none';
-
-  if (!r) {
-    togNav(false);
-    togPw(false);
-    if ($('#u') && !$('#u').value) $('#p').value = '';
-    return;
-  }
-
-  const n = NAV[r];
-  const u = r == 'dosen' ? [me().n, 'Dosen · ' + me().pr] : U[r];
-  if (!n.some(x => x[0] == S.pg)) S.pg = n[0][0];
-  saveS();
-
-  const [a, b, h] = P[r][S.pg]();
-
-  $('#nv').innerHTML = n.map(([k, l, i]) =>
-    `<button class="${k == S.pg ? 'on' : ''}" onclick="S.pg='${k}';togNav(false);draw()">${ic(i)}${l}</button>`
-  ).join('');
-
-  $('#me').innerHTML = `<b>${u[0]}</b><br>${u[1]}`;
-
-  $('#hd').innerHTML = `
-    <div class="hd-l">
-      <button type="button" class="mbtn" aria-label="Buka Menu" onclick="togNav()">${ic('menu')}</button>
-      <div><small>${a}</small><h1>${b}</h1></div>
-    </div>
-    <img src="${LOGO}" alt="Logo">
-  `;
-
-  $('#bd').innerHTML = h;
-  if (!keepScroll) scrollTo(0, 0);
-}
-
-// --- Sinkronisasi Otomatis Real-Time ---
-ensureDemoDosen();
-if (typeof pullCloud === 'function') {
-  pullCloud();
-  setInterval(pullCloud, 2000);
-}
+  ['Dosen Eligible', D.dos.filter(
