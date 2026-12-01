@@ -13,6 +13,29 @@ const act = (id, ok) => {
   toast(ok ? 'Berkas disetujui' : 'Berkas ditolak');
 };
 
+const setElig = (id, statusElig) => {
+  const d = D.dos.find(x => String(x.id) === String(id));
+  if (!d) return;
+  d.elig = statusElig;
+  N(
+    d.id,
+    statusElig ? 'g' : 'y',
+    statusElig ? 'Status Ditetapkan Eligible' : 'Status Eligibilitas Diperbarui',
+    statusElig
+      ? 'Selamat! Akun Anda kini Eligible dan dapat melengkapi berkas pengurusan Serdos & JAD.'
+      : 'Status diatur ke Belum Eligible (Tahap 1).'
+  );
+  L(
+    statusElig ? 'g' : 'y',
+    'Admin mengubah status eligibilitas ' + d.n,
+    statusElig ? 'Menjadi Eligible' : 'Belum Eligible'
+  );
+  save();
+  cl();
+  draw(true);
+  toast(statusElig ? 'Dosen ditetapkan Eligible!' : 'Status diubah menjadi Belum Eligible');
+};
+
 const out = id => {
   const n = dn(id);
   D.dos = D.dos.filter(d => d.id != id);
@@ -30,7 +53,7 @@ const mk = (id, n, p, j, hp) => {
   n = n.trim();
   if (!id || !n) return toast('NIDN dan nama wajib diisi');
   if (D.dos.some(d => d.id == id)) return toast('NIDN sudah terdaftar');
-  D.dos.push({ id, n, pr: p, jab: j, hp: hp || '' });
+  D.dos.push({ id, n, pr: p, jab: j, hp: hp || '', elig: j !== 'Tenaga Pengajar' });
   N(id, 'g', 'Akun dibuat', 'Selamat datang di SIPKD');
   L('g', 'Admin mendaftarkan ' + n, 'Registrasi ' + id);
   save();
@@ -44,7 +67,7 @@ const add = () => modal(`
   ${fi('NIDN / NUPTK', 'a1', 'Nomor unik pendidik')}
   ${fi('Nama lengkap', 'a2', 'Nama dan gelar')}
   ${sl('Program studi', 'a3', PRODI)}
-  ${sl('Jabatan', 'a4', ['Asisten Ahli', 'Lektor', 'Lektor Kepala'])}
+  ${sl('Jabatan', 'a4', ['Tenaga Pengajar', 'Asisten Ahli', 'Lektor', 'Lektor Kepala'])}
   ${fi('No. HP', 'a6', '08xxxxxxxxxx')}
   <p class="note">Kata sandi awal sama dengan NIDN/NUPTK.</p>
   <button class="btn" onclick="mk($('#a1').value,$('#a2').value,$('#a3').value,$('#a4').value,$('#a6').value)">Simpan Dosen</button>
@@ -52,7 +75,7 @@ const add = () => modal(`
 `);
 
 const addS = () => modal(`
-  <h3>Tambah Persyaratan</h3>
+  <h3>Tambah Persyaratan Pengurusan</h3>
   ${fi('Nama persyaratan', 's1', 'Mis. Sertifikat bahasa')}
   ${fi('Jenis berkas yang diminta', 's2', 'Mis. Sertifikat Bahasa')}
   <button class="btn" style="margin-top:12px" onclick="adS()">Simpan</button>
@@ -105,9 +128,12 @@ const filt = () => {
 const detail = id => {
   const d = D.dos.find(x => x.id == id);
   const B = D.ber.filter(b => b.d == id);
+  const sySList = getSyaratDosen(id, 's');
+  const syJList = getSyaratDosen(id, 'j');
+  const isElig = d.elig !== false;
 
-  const jenisSerdos = new Set(D.sy.s.map(x => x.j).filter(Boolean));
-  const jenisJad    = new Set(D.sy.j.map(x => x.j).filter(Boolean));
+  const jenisSerdos = new Set(sySList.map(x => x.j).filter(Boolean));
+  const jenisJad    = new Set(syJList.map(x => x.j).filter(Boolean));
 
   const berSerdos = B.filter(b => jenisSerdos.has(b.t));
   const berJad    = B.filter(b => jenisJad.has(b.t));
@@ -118,33 +144,40 @@ const detail = id => {
   };
 
   modal(`
-    <h3 style="margin-bottom:4px">${d.n}</h3>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:4px">
+      <h3 style="margin:0">${d.n}</h3>
+      ${bd(isElig ? 'Eligible (Tahap 2)' : 'Belum Eligible (Tahap 1)', isElig ? 'g' : 'r')}
+    </div>
     <p class="note" style="margin:0 0 12px">NIDN ${d.id} · ${d.jab} · ${d.pr}${d.hp ? ' · ' + d.hp : ''}</p>
 
     <div style="border:1px solid var(--b);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:rgba(128,128,128,0.04)">
-      <p style="margin:0 0 6px"><b>Sertifikasi Dosen (Serdos)</b> <b style="float:right">${pr(id, 's')} dari ${D.sy.s.length}</b></p>
-      ${bar(pr(id, 's') / D.sy.s.length * 100)}
+      <p style="margin:0 0 6px"><b>${isElig ? 'Pengurusan Serdos' : 'Syarat Eligible Serdos'}</b> <b style="float:right">${pr(id, 's')} dari ${sySList.length}</b></p>
+      ${bar(pr(id, 's') / (sySList.length || 1) * 100)}
       ${SYs(id, 's').map(x => li(...x)).join('')}
       <p style="margin:10px 0 4px;font-size:12.5px"><b>Berkas Serdos diunggah (${berSerdos.length})</b></p>
       ${berSerdos.map(renderItemBerkas).join('') || '<p class="note" style="margin:4px 0 0">Belum ada berkas Serdos yang diunggah.</p>'}
     </div>
 
     <div style="border:1px solid var(--b);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:rgba(128,128,128,0.04)">
-      <p style="margin:0 0 6px"><b>Kenaikan Jabatan Akademik (JAD)</b> <b style="float:right">${pr(id, 'j')} dari ${D.sy.j.length}</b></p>
-      ${bar(pr(id, 'j') / D.sy.j.length * 100, '#C2570C')}
+      <p style="margin:0 0 6px"><b>${isElig ? 'Pengurusan Kenaikan JAD' : 'Syarat Eligible JAD'}</b> <b style="float:right">${pr(id, 'j')} dari ${syJList.length}</b></p>
+      ${bar(pr(id, 'j') / (syJList.length || 1) * 100, '#C2570C')}
       ${SYs(id, 'j').map(x => li(...x)).join('')}
       <p style="margin:10px 0 4px;font-size:12.5px"><b>Berkas JAD diunggah (${berJad.length})</b></p>
       ${berJad.map(renderItemBerkas).join('') || '<p class="note" style="margin:4px 0 0">Belum ada berkas JAD yang diunggah.</p>'}
     </div>
 
     <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px">
-      <button class="btn w d" onclick="out('${id}')">Keluarkan</button>
+      ${!isElig
+        ? `<button class="btn" onclick="setElig('${id}', true)">Tetapkan Eligible (Lanjut Pengurusan)</button>`
+        : `<button class="btn w" onclick="setElig('${id}', false)">Set Belum Eligible</button>`}
       <button class="btn w" onclick="cl();L('y','Admin mereset sandi',dn('${id}'));save();toast('Sandi direset ke NIDN')">Reset Sandi Dosen</button>
+      <button class="btn w d" onclick="out('${id}')">Keluarkan</button>
       <button class="btn w" onclick="cl()">Tutup</button>
     </div>
   `);
 };
 
+// --- Cache Blob URL & Konversi DataURL ---
 const _blobCache = {};
 const getBlobUrl = v => {
   if (!v || !v.url) return '';
@@ -167,6 +200,7 @@ const dataUrlToBlob = async dataUrl => {
   return await res.blob();
 };
 
+// --- Unduh Berkas: Cek folder nama dosen (buat jika belum ada, pakai jika sudah ada) ---
 const dlToDosenFolder = async id => {
   const v = D.ber.find(x => x.id == id);
   if (!v || !v.url) return toast('Berkas tidak memiliki lampiran fisik');
@@ -205,6 +239,7 @@ const dlToDosenFolder = async id => {
   toast('Mengunduh ' + namaDosen + ' - ' + namaFile);
 };
 
+// --- Renderer PDF & Gambar Fit-to-Page dengan Zoom In / Zoom Out / Reset Fit ---
 const _pdfState = {};
 const _imgZoom  = {};
 
@@ -354,22 +389,25 @@ const renderPreview = v => {
   '</div>';
 };
 
+// --- Ekspor Excel (.xls) ---
 const ex = () => {
   const tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
   const rows = D.dos.map((d, i) => {
     const s = es(d.id, 's');
     const j = es(d.id, 'j');
     const p = pct(d.id);
-    const bgS = s == 'Eligible' ? '#D1FAE5;color:#065F46' : '#FEF3C7;color:#92400E';
-    const bgJ = j == 'Eligible' ? '#D1FAE5;color:#065F46' : '#FEF3C7;color:#92400E';
+    const totS = getSyaratDosen(d.id, 's').length;
+    const totJ = getSyaratDosen(d.id, 'j').length;
+    const bgS = kb(s) == 'g' ? '#D1FAE5;color:#065F46' : '#FEF3C7;color:#92400E';
+    const bgJ = kb(j) == 'g' ? '#D1FAE5;color:#065F46' : '#FEF3C7;color:#92400E';
     return '<tr style="background:' + (i % 2 ? '#FFFDF5' : '#FFFFFF') + '">' +
       '<td style="text-align:center">' + (i + 1) + '</td>' +
       '<td>' + d.n + '</td>' +
       '<td style="text-align:center">\'' + d.id + '</td>' +
       '<td>' + d.pr + '</td>' +
       '<td>' + d.jab + '</td>' +
-      '<td style="text-align:center;font-weight:bold;background:' + bgS + '">' + s + ' (' + pr(d.id, 's') + '/' + D.sy.s.length + ')</td>' +
-      '<td style="text-align:center;font-weight:bold;background:' + bgJ + '">' + j + ' (' + pr(d.id, 'j') + '/' + D.sy.j.length + ')</td>' +
+      '<td style="text-align:center;font-weight:bold;background:' + bgS + '">' + s + ' (' + pr(d.id, 's') + '/' + totS + ')</td>' +
+      '<td style="text-align:center;font-weight:bold;background:' + bgJ + '">' + j + ' (' + pr(d.id, 'j') + '/' + totJ + ')</td>' +
       '<td style="text-align:center;font-weight:bold">' + p + '%</td>' +
     '</tr>';
   }).join('');
@@ -399,6 +437,7 @@ const ex = () => {
   toast('File Excel (.xls) berhasil diunduh');
 };
 
+// --- Cetak PDF Berwarna & Berkepala Surat ---
 const prtLap = () => {
   if (!$('#sipkd-print-css')) {
     const st = document.createElement('style');
@@ -409,10 +448,11 @@ const prtLap = () => {
   window.print();
 };
 
+// --- Tampilan Halaman Laporan Lengkap ---
 const lapAdmin = () => {
   const tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-  const elS = D.dos.filter(d => es(d.id, 's') == 'Eligible').length;
-  const elJ = D.dos.filter(d => es(d.id, 'j') == 'Eligible').length;
+  const elS = D.dos.filter(d => d.elig !== false).length;
+  const nonEl = D.dos.filter(d => d.elig === false).length;
   const prodiRows = PRODI.map(p => {
     const ds = D.dos.filter(d => d.pr == p);
     const avg = ds.length ? Math.round(ds.reduce((a, b) => a + pct(b.id), 0) / ds.length) : 0;
@@ -428,7 +468,7 @@ const lapAdmin = () => {
     <div class="grid">
       ${c('Kelengkapan Persyaratan per Prodi', prodiRows)}
       ${c('Cetak dan Ekspor', `
-        <p class="note" style="margin:0 0 12px">Ringkasan: <b>${D.dos.length}</b> Dosen · <b>${elS}</b> Eligible Serdos · <b>${elJ}</b> Eligible JAD</p>
+        <p class="note" style="margin:0 0 12px">Ringkasan: <b>${D.dos.length}</b> Dosen · <b>${elS}</b> Eligible (Tahap 2) · <b>${nonEl}</b> Belum Eligible (Tahap 1)</p>
         <div class="no-print" style="display:flex;flex-direction:column;gap:8px">
           <button class="btn" onclick="prtLap()">Cetak / Simpan PDF (Berwarna)</button>
           <button class="btn w" onclick="ex()">Unduh Laporan Excel (.xls)</button>
@@ -445,8 +485,8 @@ const lapAdmin = () => {
               <td>${d.id}</td>
               <td>${d.pr}</td>
               <td>${d.jab}</td>
-              <td>${bd(es(d.id, 's') + ' (' + pr(d.id, 's') + '/' + D.sy.s.length + ')', kb(es(d.id, 's')))}</td>
-              <td>${bd(es(d.id, 'j') + ' (' + pr(d.id, 'j') + '/' + D.sy.j.length + ')', kb(es(d.id, 'j')))}</td>
+              <td>${bd(es(d.id, 's') + ' (' + pr(d.id, 's') + '/' + getSyaratDosen(d.id, 's').length + ')', kb(es(d.id, 's')))}</td>
+              <td>${bd(es(d.id, 'j') + ' (' + pr(d.id, 'j') + '/' + getSyaratDosen(d.id, 'j').length + ')', kb(es(d.id, 'j')))}</td>
               <td><b>${pct(d.id)}%</b></td>
             </tr>`).join('')}
         </table>
@@ -470,12 +510,12 @@ P.admin = {
         ${D.dos.map(d => `<tr class="cl" onclick="detail('${d.id}')"><td><b>${d.n}</b></td><td>${d.id}</td><td>${d.jab}</td><td>${bd(es(d.id, 's'), kb(es(d.id, 's')))}</td><td>${bd(es(d.id, 'j'), kb(es(d.id, 'j')))}</td></tr>`).join('')}
       </tbody>
     </table>
-    <p class="note">Klik baris untuk melihat detail dosen.</p>
+    <p class="note">Klik baris untuk melihat detail dosen atau menetapkan status Eligible.</p>
   `)],
   syarat: () => {
     const k = S.tab.as || 's';
-    return ['Kelola', 'Daftar Persyaratan',
-      tabs([['s', 'Serdos'], ['j', 'Kenaikan JAD']], 'as') +
+    return ['Kelola', 'Daftar Persyaratan Pengurusan (Tahap 2)',
+      tabs([['s', 'Pengurusan Serdos'], ['j', 'Pengurusan Kenaikan JAD']], 'as') +
       c('', (D.sy[k].map((x, i) => li('', x.t, 'Berkas: ' + (x.j || 'Data dosen'), `<div style="display:flex;align-items:center;gap:8px">${bd('Aktif', 'g')}<button class="btn w d" style="min-height:32px;padding:0 10px;font-size:12px" onclick="delSy('${k}',${i})">Hapus</button></div>`)).join('') || '<p class="note" style="margin:0">Belum ada persyaratan.</p>') + `<button class="btn" style="margin-top:12px" onclick="addS()">Tambah Persyaratan</button>`)
     ];
   },
@@ -527,4 +567,3 @@ P.admin = {
     <button class="btn w" onclick="resetD()">Reset Data Demo</button>
   `]
 };
-// === AKHIR FILE admin.js ===
