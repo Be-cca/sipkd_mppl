@@ -211,12 +211,7 @@ const bye = () => modal(`
 `);
 
 const contact = c('Hubungi admin BAAD', `
-  <p>+62 812-0000-0000<br><small class="note">Senin-Jumat · 08.00-16.00</small></p>
-  <div style="margin-top:8px">
-    <button class="btn w" onclick="toast('Membuka WhatsApp...')">WhatsApp</button>
-    <button class="btn w" onclick="toast('Membuka Telegram...')">Telegram</button>
-    <button class="btn w" onclick="toast('Membuka email...')">Email</button>
-  </div>
+  <p style="margin:0">+62 812-0000-0000<br><small class="note">Senin-Jumat · 08.00-16.00</small></p>
 `);
 
 // Helper Data, Sinkronisasi Cloud, Log, & Perhitungan
