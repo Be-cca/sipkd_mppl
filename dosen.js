@@ -338,7 +338,6 @@ P.dosen = {
           <p class="note" style="margin:0">${m.jab} · ${kel.verifJ} dari ${kel.totalJ} ${ketProgress}</p>
           ${bar(pJ, '#C2570C')}
           ${renderStatusBerkasKategori('j', kel.berkasJad)}`)}
-        ${contact}
       </div>`];
   },
 
@@ -481,7 +480,6 @@ P.dosen = {
            <input type="file" id="fl" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/*" hidden onchange="$('#fn').textContent=this.files[0]?this.files[0].name+' · '+(this.files[0].size/1048576).toFixed(2)+' MB':'Klik untuk memilih berkas'">
            ${catatanUnggah}
            <button class="btn" onclick="upl()">Kirim untuk Diverifikasi</button>`)}
-        ${contact}
       </div>`];
   },
 
