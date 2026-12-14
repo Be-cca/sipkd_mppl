@@ -6,6 +6,14 @@ const dstr = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const fmt = s => new Date(s).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 const now = () => new Date().toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+const FAK = {
+  'Fakultas Teknik': ['Teknik Sipil', 'Teknik Informatika'],
+  'Fakultas Ekonomi dan Bisnis': ['Manajemen', 'Akuntansi'],
+  'Fakultas Keguruan dan Ilmu Pendidikan': ['Pendidikan Guru', 'Pendidikan Bahasa Inggris']
+};
+const GOL = ['III/a', 'III/b', 'III/c', 'III/d', 'IV/a', 'IV/b', 'IV/c'];
+const fakOf = p => Object.keys(FAK).find(f => FAK[f].includes(p)) || '';
+
 const seed = () => {
   const B = [
     ['0412038801', 'Ijazah S2', 'Terverifikasi'],
@@ -24,10 +32,10 @@ const seed = () => {
   ];
   return {
     dos: [
-      { id: '0412038801', n: 'Dr. Ratna Wulandari, M.Si.', jab: 'Lektor', pr: 'Teknik Sipil', hp: '' },
-      { id: '0420057503', n: 'Ir. Markus Tampi, M.T.', jab: 'Asisten Ahli', pr: 'Teknik Informatika', hp: '' },
-      { id: '0410129002', n: 'Maria Lumentut, S.Pd., M.Pd.', jab: 'Asisten Ahli', pr: 'Pendidikan Guru', hp: '' },
-      { id: '0415088204', n: 'Grace Mandagi, S.E., M.M.', jab: 'Asisten Ahli', pr: 'Manajemen', hp: '' }
+      { id: '0412038801', n: 'Dr. Ratna Wulandari, M.Si.', jab: 'Lektor', fk: 'Fakultas Teknik', pr: 'Teknik Sipil', gol: 'III/c', hp: '', elig: true },
+      { id: '0420057503', n: 'Ir. Markus Tampi, M.T.', jab: 'Asisten Ahli', fk: 'Fakultas Teknik', pr: 'Teknik Informatika', gol: 'III/b', hp: '', elig: true },
+      { id: '0419089202', n: 'Maria Lumentut, S.Pd., M.Pd.', jab: 'Tenaga Pengajar', fk: 'Fakultas Keguruan dan Ilmu Pendidikan', pr: 'Pendidikan Guru', gol: 'III/a', hp: '', elig: false },
+      { id: '0415088204', n: 'Grace Mandagi, S.E., M.M.', jab: 'Asisten Ahli', fk: 'Fakultas Ekonomi dan Bisnis', pr: 'Manajemen', gol: 'III/b', hp: '', elig: true }
     ],
     sy: {
       s: [
@@ -54,9 +62,12 @@ const seed = () => {
       url: ''
     })),
     nid: B.length + 1,
-    nt: { '0412038801': [['r', 'Berkas ditolak', 'Bukti Publikasi Jurnal · unggah ulang · 2 jam lalu']] },
+    nt: {
+      '0412038801': [['r', '[JAD] Berkas ditolak', 'Bukti Publikasi Jurnal · unggah ulang · 2 jam lalu', 'JAD']]
+    },
     lg: [['g', 'Data demo dimuat', 'Sistem siap digunakan · ' + now()]],
     dl: { s: dstr(40), j: dstr(55) },
+    srd: { buka: true, kuota: 10 },
     rq: [{ d: '0415088204', a: 'Pindah tugas ke instansi lain', tg: fmt(Date.now() - 4 * 864e5) }]
   };
 };
@@ -64,6 +75,15 @@ const seed = () => {
 let D;
 try { D = JSON.parse(localStorage.getItem(K)); } catch (e) {}
 D = D || seed();
+
+const migrasiDosen = () => {
+  if (!D || !Array.isArray(D.dos)) return;
+  D.dos.forEach(d => {
+    d.fk = d.fk || fakOf(d.pr) || 'Fakultas Teknik';
+    d.gol = d.gol || 'III/b';
+  });
+  D.srd = D.srd || { buka: false, kuota: 0 };
+};
 
 const normD = r => {
   if (!r || typeof r !== 'object') return seed();
@@ -76,8 +96,11 @@ const normD = r => {
   r.sy.s = Array.isArray(r.sy.s) ? r.sy.s : Object.values(r.sy.s || {});
   r.sy.j = Array.isArray(r.sy.j) ? r.sy.j : Object.values(r.sy.j || {});
   r.dl  = r.dl || { s: dstr(40), j: dstr(55) };
+  r.srd = r.srd || { buka: false, kuota: 0 };
   return r;
 };
+
+migrasiDosen();
 
 let _lastStr = JSON.stringify(D);
 const pullCloud = async () => {
@@ -91,6 +114,7 @@ const pullCloud = async () => {
       const str = JSON.stringify(clean);
       if (str !== _lastStr) {
         D = clean;
+        migrasiDosen();
         _lastStr = str;
         try { localStorage.setItem(K, str); } catch (e) {}
         if (typeof draw === 'function' && typeof S !== 'undefined' && S.role) {
