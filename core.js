@@ -1,4 +1,4 @@
-/* core.js: sesi login persisten, pemisahan Syarat Eligible (Tahap 1) & Syarat Pengurusan (Tahap 2) */
+/* core.js: sesi login persisten, pemisahan Syarat Eligible (Tahap 1) & Syarat Pengurusan (Tahap 2), Notifikasi Terpisah & Aturan JAD -> Serdos */
 
 const LOGO = document.querySelector('img').src;
 const $ = s => document.querySelector(s);
@@ -68,6 +68,7 @@ const getSyaratDosen = (id, k) => {
 // Pastikan 2 Akun Dosen Demo & Daftar Syarat Tersedia
 const ensureDemoDosen = () => {
   if (typeof D === 'undefined' || !Array.isArray(D.dos)) return;
+  if (typeof migrasiDosen === 'function') migrasiDosen();
 
   if (!D.sy) D.sy = { s: [], j: [] };
   if (D.sy.s.length === 0) D.sy.s = SYARAT_PENGURUSAN.s.map(x => ({ ...x }));
@@ -76,12 +77,16 @@ const ensureDemoDosen = () => {
   let dElig = D.dos.find(x => String(x.id) === '0412038801');
   if (dElig) {
     dElig.elig = true;
+    dElig.fk = dElig.fk || 'Fakultas Teknik';
+    dElig.gol = dElig.gol || 'III/c';
   } else {
     D.dos.unshift({
       id: '0412038801',
       n: 'Dr. Ratna Wulandari, M.Si.',
+      fk: 'Fakultas Teknik',
       pr: 'Teknik Sipil',
       jab: 'Lektor',
+      gol: 'III/c',
       hp: '081234567890',
       elig: true
     });
@@ -91,13 +96,17 @@ const ensureDemoDosen = () => {
   if (dNonElig) {
     dNonElig.id = '0419089202';
     dNonElig.jab = 'Tenaga Pengajar';
+    dNonElig.fk = dNonElig.fk || 'Fakultas Keguruan dan Ilmu Pendidikan';
+    dNonElig.gol = dNonElig.gol || 'III/a';
     if (typeof dNonElig.elig !== 'boolean') dNonElig.elig = false;
   } else {
     D.dos.push({
       id: '0419089202',
       n: 'Maria Lumentut, S.Pd., M.Pd.',
-      pr: 'Teknik Informatika',
+      fk: 'Fakultas Keguruan dan Ilmu Pendidikan',
+      pr: 'Pendidikan Guru',
       jab: 'Tenaga Pengajar',
+      gol: 'III/a',
       hp: '081298765432',
       elig: false
     });
@@ -234,7 +243,13 @@ const resetD = () => {
 };
 
 const L = (k, t, s) => { D.lg = [[k, t, s + ' · ' + now()], ...D.lg].slice(0, 30); };
-const N = (id, k, t, s) => { D.nt[id] = [[k, t, s + ' · ' + now()], ...(D.nt[id] || [])]; };
+
+// Notifikasi terpisah per jenis ('Serdos' | 'JAD' | 'Umum')
+const N = (id, k, t, s, jenis = 'Umum') => {
+  D.nt[id] = [[k, t, s + ' · ' + now(), jenis], ...(D.nt[id] || [])];
+};
+const NJ = (id, tp, jenis, judul, isi) => N(id, tp, '[' + jenis + '] ' + judul, isi, jenis);
+
 const dn = id => (D.dos.find(d => d.id == id) || { n: '(dihapus)' }).n;
 const me = () => D.dos.find(d => d.id == S.me) || D.dos[0];
 const fb = (id, t) => D.ber.filter(b => b.d == id && b.t == t).pop();
@@ -265,6 +280,58 @@ const pct = id => {
   return Math.round((pr(id, 's') + pr(id, 'j')) / tot * 100);
 };
 
+// Helper global aturan JAD dulu baru Serdos & kuota Serdos
+const isDosenEligible = m => {
+  if (!m) return false;
+  if (typeof m.elig === 'boolean') return m.elig;
+  return m.jab !== 'Tenaga Pengajar';
+};
+
+const cekPelengkapanDosen = id => {
+  const sySList = getSyaratDosen(id, 's');
+  const syJList = getSyaratDosen(id, 'j');
+
+  const B = D.ber.filter(b => b.d == id);
+  const jenisSerdos = new Set(sySList.map(x => x.j).filter(Boolean));
+  const jenisJad    = new Set(syJList.map(x => x.j).filter(Boolean));
+
+  const berkasSerdos = B.filter(b => jenisSerdos.has(b.t));
+  const berkasJad    = B.filter(b => jenisJad.has(b.t));
+
+  const totalS = sySList.length || 1;
+  const totalJ = syJList.length || 1;
+
+  const verifS = berkasSerdos.filter(b => b.s === 'Terverifikasi').length;
+  const waitS  = berkasSerdos.filter(b => b.s === 'Menunggu').length;
+  const verifJ = berkasJad.filter(b => b.s === 'Terverifikasi').length;
+  const waitJ  = berkasJad.filter(b => b.s === 'Menunggu').length;
+
+  const terunggahS = Math.min(totalS, verifS + waitS);
+  const terunggahJ = Math.min(totalJ, verifJ + waitJ);
+
+  return {
+    sySList, syJList, berkasSerdos, berkasJad,
+    totalS, totalJ, verifS, waitS,
+    remS: Math.max(0, totalS - verifS - waitS),
+    verifJ, waitJ,
+    remJ: Math.max(0, totalJ - verifJ - waitJ),
+    terunggahS, terunggahJ,
+    semuaVerif: verifS >= totalS && verifJ >= totalJ,
+    semuaTerunggah: terunggahS >= totalS && terunggahJ >= totalJ,
+    sVerifLengkap: verifS >= totalS,
+    jVerifLengkap: verifJ >= totalJ
+  };
+};
+
+const jadSelesai = m => cekPelengkapanDosen(m.id).jVerifLengkap;
+const serdosTerbuka = m => isDosenEligible(m) && jadSelesai(m);
+const terisiSerdos = () => D.dos.filter(d => isDosenEligible(d) && cekPelengkapanDosen(d.id).sVerifLengkap).length;
+const jenisBerkas = b => {
+  const s = getSyaratDosen(b.d, 's').some(x => x.j === b.t);
+  const j = getSyaratDosen(b.d, 'j').some(x => x.j === b.t);
+  return s && j ? 'Umum' : s ? 'Serdos' : j ? 'JAD' : 'Umum';
+};
+
 const dl = k => Math.ceil((new Date(D.dl[k] + 'T23:59:59') - Date.now()) / 864e5);
 const dlb = k => {
   const n = dl(k);
@@ -273,7 +340,7 @@ const dlb = k => {
 
 const kb = v => (v == 'Eligible' || v == 'Lengkap' || v == 'Siap Periode Berikutnya') ? 'g' : (v == 'Belum Eligible' || v == 'Belum') ? 'r' : '';
 const VT = { m: ['Menunggu', 'Menunggu'], d: ['Disetujui', 'Terverifikasi'], t: ['Ditolak', 'Ditolak'] };
-const PRODI = ['Teknik Sipil', 'Teknik Informatika', 'Manajemen', 'Pendidikan Guru'];
+const PRODI = Object.values(FAK).flat();
 
 const togPw = showForce => {
   const inp = $('#p');
@@ -380,7 +447,8 @@ function draw(keepScroll = false) {
   }
 
   const n = NAV[r];
-  const u = r == 'dosen' ? [me().n, 'Dosen · ' + me().pr] : U[r];
+  const m = me();
+  const u = r == 'dosen' ? [m.n, 'Dosen · ' + (m.fk || fakOf(m.pr) || '-') + ' · ' + m.pr] : U[r];
   if (!n.some(x => x[0] == S.pg)) S.pg = n[0][0];
   saveS();
 
