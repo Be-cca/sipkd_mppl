@@ -1,7 +1,10 @@
-/* dosen.js: layar Dosen (Aturan JAD Selesai Dulu Baru Serdos, Kuota Serdos, Header Fakultas/Prodi, & Notifikasi Terpisah) */
+/* dosen.js: layar Dosen (Aturan JAD Selesai Dulu Baru Serdos, Kuota Serdos, Header Fakultas/Prodi, Notifikasi Terpisah, & Status Perbaikan) */
 const khususSerdos = (id, t) =>
   getSyaratDosen(id, 's').some(x => x.j === t) &&
   !getSyaratDosen(id, 'j').some(x => x.j === t);
+
+const isStatusPerbaikan = st => st === 'Ditolak' || st === 'Perbaikan';
+const labelStatusBerkas = st => isStatusPerbaikan(st) ? 'Perbaikan' : st;
 
 const infoKuotaSerdos = () => {
   const s = D.srd;
@@ -110,7 +113,7 @@ const detailBerkas = id => {
   const b = D.ber.find(x => x.id == id);
   if (!b) return;
   const inf = infoKategoriBerkas(b.t, b.d);
-  const stClass = b.s === 'Terverifikasi' ? 'g' : b.s === 'Ditolak' ? 'r' : '';
+  const stClass = b.s === 'Terverifikasi' ? 'g' : isStatusPerbaikan(b.s) ? 'r' : '';
 
   const daftarSyaratHtml = [
     inf.syS ? `<li><b>Sertifikasi Dosen (Serdos):</b> ${inf.syS.t}</li>` : '',
@@ -125,7 +128,7 @@ const detailBerkas = id => {
         <h3 style="margin:0;font-size:17px;word-break:break-word">${b.f}</h3>
         <small class="note" style="display:block;margin-top:3px">Diunggah pada ${b.tg}</small>
       </div>
-      ${bd(b.s, stClass)}
+      ${bd(labelStatusBerkas(b.s), stClass)}
     </div>
 
     <div style="background:rgba(128,128,128,0.08);border:1px solid var(--b);border-radius:12px;padding:12px 14px;margin-bottom:12px">
@@ -136,10 +139,10 @@ const detailBerkas = id => {
       </ul>
     </div>
 
-    ${b.s === 'Ditolak' ? `
+    ${isStatusPerbaikan(b.s) ? `
       <div style="background:var(--rs);border:1.5px solid var(--r);border-radius:12px;padding:12px 14px;margin-bottom:14px">
-        <b style="color:var(--r);display:block;margin-bottom:4px">Alasan Penolakan dari Admin BAAD:</b>
-        <p style="margin:0;font-size:13.5px;line-height:1.5">${b.c || 'Berkas tidak memenuhi ketentuan. Silakan periksa kembali dan unggah ulang.'}</p>
+        <b style="color:var(--r);display:block;margin-bottom:4px">Catatan Perbaikan dari Admin BAAD:</b>
+        <p style="margin:0;font-size:13.5px;line-height:1.5">${b.c || 'Berkas perlu diperbaiki. Silakan periksa kembali dan unggah ulang.'}</p>
       </div>
     ` : b.s === 'Terverifikasi' ? `
       <div style="background:var(--gs);border:1px solid var(--g);border-radius:12px;padding:11px 14px;margin-bottom:14px">
@@ -155,7 +158,7 @@ const detailBerkas = id => {
 
     <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end">
       ${b.url ? `<a href="${b.url}" download="${b.f}" class="btn w" style="text-decoration:none;display:inline-flex;align-items:center">Unduh Berkas</a>` : ''}
-      ${b.s === 'Ditolak' ? `<button type="button" class="btn" onclick="cl();bukaUnggahSyarat('${b.t}')">Unggah Ulang Berkas</button>` : ''}
+      ${isStatusPerbaikan(b.s) ? `<button type="button" class="btn" onclick="cl();bukaUnggahSyarat('${b.t}')">Unggah Ulang Berkas</button>` : ''}
       <button type="button" class="btn w" onclick="cl()">Tutup</button>
     </div>
   `);
@@ -163,16 +166,21 @@ const detailBerkas = id => {
 
 const renderStatusBerkasKategori = (kat, berkasList) => {
   const aktif = S.tab['bk_' + kat] || '';
-  const cnt = st => berkasList.filter(b => b.s === st).length;
-  const filtered = aktif ? berkasList.filter(b => b.s === aktif) : [];
+  const cntVerif = berkasList.filter(b => b.s === 'Terverifikasi').length;
+  const cntWait  = berkasList.filter(b => b.s === 'Menunggu').length;
+  const cntPerb  = berkasList.filter(b => isStatusPerbaikan(b.s)).length;
+
+  const filtered = aktif
+    ? berkasList.filter(b => aktif === 'Perbaikan' ? isStatusPerbaikan(b.s) : b.s === aktif)
+    : [];
 
   return `
     <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--b)">
       <small class="note" style="display:block;margin:0 0 8px">Status Berkas (klik untuk melihat rincian):</small>
       <div style="display:flex;flex-wrap:wrap;gap:6px">
-        <button type="button" class="bd g" style="border:${aktif === 'Terverifikasi' ? '2px solid var(--g)' : '0'};cursor:pointer;font-family:inherit" onclick="togBerkasCard('${kat}','Terverifikasi')">${cnt('Terverifikasi')} Terverifikasi</button>
-        <button type="button" class="bd" style="border:${aktif === 'Menunggu' ? '2px solid #92400E' : '0'};cursor:pointer;font-family:inherit" onclick="togBerkasCard('${kat}','Menunggu')">${cnt('Menunggu')} Menunggu</button>
-        <button type="button" class="bd r" style="border:${aktif === 'Ditolak' ? '2px solid var(--r)' : '0'};cursor:pointer;font-family:inherit" onclick="togBerkasCard('${kat}','Ditolak')">${cnt('Ditolak')} Ditolak</button>
+        <button type="button" class="bd g" style="border:${aktif === 'Terverifikasi' ? '2px solid var(--g)' : '0'};cursor:pointer;font-family:inherit" onclick="togBerkasCard('${kat}','Terverifikasi')">${cntVerif} Terverifikasi</button>
+        <button type="button" class="bd" style="border:${aktif === 'Menunggu' ? '2px solid #92400E' : '0'};cursor:pointer;font-family:inherit" onclick="togBerkasCard('${kat}','Menunggu')">${cntWait} Menunggu</button>
+        <button type="button" class="bd r" style="border:${aktif === 'Perbaikan' ? '2px solid var(--r)' : '0'};cursor:pointer;font-family:inherit" onclick="togBerkasCard('${kat}','Perbaikan')">${cntPerb} Perbaikan</button>
       </div>
       ${aktif ? `
         <div style="margin-top:10px;background:rgba(0,0,0,0.04);border:1px solid var(--b);border-radius:10px;padding:8px 12px">
@@ -183,7 +191,7 @@ const renderStatusBerkasKategori = (kat, berkasList) => {
           ${filtered.length
             ? filtered.map(b => `
                 <div class="li" style="cursor:pointer" onclick="detailBerkas(${b.id})">
-                  <span class="dot ${b.s === 'Terverifikasi' ? 'g' : b.s === 'Ditolak' ? 'r' : 'y'}">${DOT[b.s === 'Terverifikasi' ? 'g' : b.s === 'Ditolak' ? 'r' : 'y']}</span>
+                  <span class="dot ${b.s === 'Terverifikasi' ? 'g' : isStatusPerbaikan(b.s) ? 'r' : 'y'}">${DOT[b.s === 'Terverifikasi' ? 'g' : isStatusPerbaikan(b.s) ? 'r' : 'y']}</span>
                   <div>
                     <b>${b.t}</b>
                     <small>${b.f} · ${b.tg}${b.c ? ' · ' + b.c : ''}</small>
@@ -307,7 +315,7 @@ P.dosen = {
             <div>
               <p><i class="k" style="background:var(--g)"></i>${verifGabungan} Terverifikasi</p>
               <p><i class="k" style="background:var(--y)"></i>${waitGabungan} Menunggu verifikasi</p>
-              <p><i class="k" style="background:var(--b)"></i>${remGabungan} Belum/ditolak</p>
+              <p><i class="k" style="background:var(--b)"></i>${remGabungan} Belum/perbaikan</p>
             </div>
           </div>`)}
         ${c('Sertifikasi Dosen (Serdos 2026) ' + badgeSerdos, isiKartuSerdos)}
@@ -340,8 +348,8 @@ P.dosen = {
       } else if (b && b.s === 'Menunggu') {
         st = 'y'; ket = 'Menunggu verifikasi Admin · ' + b.f;
         aksi = `<button type="button" class="btn w" style="min-height:32px;padding:0 10px;font-size:11.5px" onclick="detailBerkas(${b.id})">Detail</button>`;
-      } else if (b && b.s === 'Ditolak') {
-        st = 'r'; ket = 'Ditolak: ' + (b.c || 'unggah ulang berkas');
+      } else if (b && isStatusPerbaikan(b.s)) {
+        st = 'r'; ket = 'Perbaikan: ' + (b.c || 'unggah ulang berkas');
         aksi = !serdosLocked ? `<button type="button" class="btn" style="min-height:32px;padding:0 12px;font-size:12px;white-space:nowrap" onclick="bukaUnggahSyarat('${x.j}')">Unggah Ulang</button>` : '';
       }
       return li(st, x.t, ket, aksi);
@@ -450,13 +458,13 @@ P.dosen = {
                   </td>
                   <td style="font-size:12px">${b.tg}</td>
                   <td style="text-align:right;white-space:nowrap">
-                    ${bd(b.s, b.s == 'Terverifikasi' ? 'g' : b.s == 'Ditolak' ? 'r' : '')}
+                    ${bd(labelStatusBerkas(b.s), b.s == 'Terverifikasi' ? 'g' : isStatusPerbaikan(b.s) ? 'r' : '')}
                   </td>
                 </tr>`;
               }).join('') || '<tr><td colspan="3">Belum ada berkas pada kategori ini.</td></tr>'}
             </table>
           </div>
-          <p class="note">Klik pada berkas untuk melihat rincian persyaratan dan catatan penolakan.</p>`)}
+          <p class="note">Klik pada berkas untuk melihat rincian persyaratan dan catatan perbaikan.</p>`)}
         ${c(eligible ? 'Unggah Berkas Pengurusan (JAD & Serdos)' : 'Unggah Berkas Syarat Eligible (Tahap 1)',
           `<label>Jenis berkas</label><select id="jn">${optJenis}</select>` +
           `<label>Berkas (PDF / JPG / PNG, maks. 3 MB)</label>
