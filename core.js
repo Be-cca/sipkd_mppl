@@ -140,7 +140,7 @@ const NAV = {
     ['beranda', 'Beranda', 'home'],
     ['dosen',   'Data Dosen', 'usr'],
     ['syarat',  'Persyaratan', 'lst'],
-    ['batas',   'Batas Pengumpulan', 'bel'],
+    ['batas',   'Pengumuman', 'bel'],
     ['verif',   'Verifikasi', 'ok'],
     ['reg',     'Registrasi dan Keluar', 'out'],
     ['lap',     'Laporan', 'cht'],
