@@ -141,14 +141,15 @@ const NAV = {
     ['profil',  'Profil', 'usr']
   ],
   admin: [
-    ['beranda', 'Beranda', 'home'],
-    ['dosen',   'Data Dosen', 'usr'],
-    ['syarat',  'Persyaratan', 'lst'],
-    ['batas',   'Pengumuman', 'bel'],
-    ['verif',   'Verifikasi', 'ok'],
-    ['reg',     'Registrasi dan Keluar', 'out'],
-    ['lap',     'Laporan', 'cht'],
-    ['akun',    'Akun Saya', 'usr']
+    ['beranda',      'Beranda', 'home'],
+    ['dosen',        'Data Dosen', 'usr'],
+    ['syarat',       'Persyaratan', 'lst'],
+    ['batas',        'Pengumuman', 'bel'],
+    ['verif_jad',    'JAD', 'ok'],
+    ['verif_serdos', 'Serdos', 'ok'],
+    ['reg',          'Registrasi dan Keluar', 'out'],
+    ['lap',          'Laporan', 'cht'],
+    ['akun',         'Akun Saya', 'usr']
   ],
   wr: [
     ['beranda', 'Monitoring', 'cht'],
@@ -264,7 +265,7 @@ const SYs = (id, k) => getSyaratDosen(id, k).map(x => {
   if (!b) return ['r', x.t, 'Belum diunggah (' + x.j + ')'];
   if (b.s == 'Terverifikasi') return ['g', x.t, 'Terverifikasi · ' + b.f];
   if (b.s == 'Menunggu') return ['y', x.t, 'Menunggu verifikasi · ' + b.f];
-  return ['r', x.t, 'Ditolak: ' + (b.c || 'unggah ulang')];
+  return ['r', x.t, 'Perbaikan: ' + (b.c || 'unggah ulang')];
 });
 
 const pr = (id, k) => SYs(id, k).filter(x => x[0] == 'g').length;
@@ -343,7 +344,11 @@ const dlb = k => {
 };
 
 const kb = v => (v == 'Eligible' || v == 'Lengkap' || v == 'Siap Periode Berikutnya') ? 'g' : (v == 'Belum Eligible' || v == 'Belum') ? 'r' : '';
-const VT = { m: ['Menunggu', 'Menunggu'], d: ['Disetujui', 'Terverifikasi'], t: ['Ditolak', 'Ditolak'] };
+const VT = {
+  m: ['Menunggu', ['Menunggu']],
+  d: ['Disetujui', ['Terverifikasi']],
+  t: ['Perbaikan', ['Perbaikan', 'Ditolak']]
+};
 const PRODI = Object.values(FAK).flat();
 
 const togPw = showForce => {
@@ -459,7 +464,7 @@ function draw(keepScroll = false) {
   const [a, b, h] = P[r][S.pg]();
 
   $('#nv').innerHTML = n.map(([k, l, i]) =>
-    `<button class="${k == S.pg ? 'on' : ''}" onclick="S.pg='${k}';togNav(false);draw()">${ic(i)}${l}</button>`
+    `<button class="${k == S.pg ? 'on' : ''}" onclick="S.pg='${k}';S.sel=0;togNav(false);draw()">${ic(i)}${l}</button>`
   ).join('');
 
   $('#me').innerHTML = `<b>${u[0]}</b><br>${u[1]}`;
