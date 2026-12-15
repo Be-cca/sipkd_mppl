@@ -434,14 +434,14 @@ P.dosen = {
         ['jad', 'Berkas JAD (' + cntJad + ')'],
         ['serdos', 'Berkas Serdos (' + cntSerdos + ')']
       ], 'bkat') +
-      `<div class="grid">
+      `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
         ${c('Daftar Berkas', `
           <div style="overflow-x:auto">
-            <table style="width:100%;table-layout:fixed">
+            <table style="width:100%">
               <tr>
-                <th style="width:52%">Berkas &amp; Persyaratan</th>
-                <th style="width:22%">Tanggal</th>
-                <th style="width:26%;text-align:right">Status</th>
+                <th>Berkas &amp; Persyaratan</th>
+                <th style="white-space:nowrap">Tanggal</th>
+                <th style="text-align:right;white-space:nowrap">Status</th>
               </tr>
               ${B.map(b => {
                 const inf = infoKategoriBerkas(b.t, i);
@@ -456,7 +456,7 @@ P.dosen = {
                       Syarat: <b>${inf.namaSyarat || b.t}</b>${b.c ? ' · <span style="color:var(--r)">' + b.c + '</span>' : ''}
                     </small>
                   </td>
-                  <td style="font-size:12px">${b.tg}</td>
+                  <td style="font-size:12px;white-space:nowrap">${b.tg}</td>
                   <td style="text-align:right;white-space:nowrap">
                     ${bd(labelStatusBerkas(b.s), b.s == 'Terverifikasi' ? 'g' : isStatusPerbaikan(b.s) ? 'r' : '')}
                   </td>
@@ -474,7 +474,6 @@ P.dosen = {
            <input type="file" id="fl" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/*" hidden onchange="$('#fn').textContent=this.files[0]?this.files[0].name+' · '+(this.files[0].size/1048576).toFixed(2)+' MB':'Klik untuk memilih berkas'">
            ${catatanUnggah}
            <button class="btn" onclick="upl()">Kirim untuk Diverifikasi</button>`)}
-        ${contact}
       </div>`];
   },
 
