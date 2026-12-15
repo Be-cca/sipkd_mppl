@@ -297,7 +297,6 @@ P.dosen = {
 
     return ['Selamat datang · ' + fkNama + ' · ' + (m.pr || '-'), m.n, `
       <div class="grid">
-        ${c('Identitas Akademik Dosen', `<b>${m.n}</b><br><span class="note">NIDN ${m.id} · ${fkNama} · ${m.pr || '-'} · ${m.jab} (Gol. ${m.gol || '-'})</span>`)}
         ${bannerStatus}
         ${infoKuotaSerdos()}
         ${c('Kelengkapan Persyaratan Serdos dan JAD', `
@@ -536,6 +535,7 @@ P.dosen = {
           ['Program studi', m.pr],
           ['Jabatan akademik', m.jab],
           ['Golongan', m.gol || '-'],
+          ['TMT (Terhitung Mulai Tanggal)', m.tmt ? fmt(m.tmt) : '-'],
           ['Status Kelayakan', statusProfil]
         ].map(([a, b]) => `
           <div class="li">
