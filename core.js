@@ -79,6 +79,7 @@ const ensureDemoDosen = () => {
     dElig.elig = true;
     dElig.fk = dElig.fk || 'Fakultas Teknik';
     dElig.gol = dElig.gol || 'III/c';
+    dElig.tmt = dElig.tmt || '2022-03-01';
   } else {
     D.dos.unshift({
       id: '0412038801',
@@ -87,6 +88,7 @@ const ensureDemoDosen = () => {
       pr: 'Teknik Sipil',
       jab: 'Lektor',
       gol: 'III/c',
+      tmt: '2022-03-01',
       hp: '081234567890',
       elig: true
     });
@@ -98,6 +100,7 @@ const ensureDemoDosen = () => {
     dNonElig.jab = 'Tenaga Pengajar';
     dNonElig.fk = dNonElig.fk || 'Fakultas Keguruan dan Ilmu Pendidikan';
     dNonElig.gol = dNonElig.gol || 'III/a';
+    dNonElig.tmt = dNonElig.tmt || '2024-09-01';
     if (typeof dNonElig.elig !== 'boolean') dNonElig.elig = false;
   } else {
     D.dos.push({
@@ -107,6 +110,7 @@ const ensureDemoDosen = () => {
       pr: 'Pendidikan Guru',
       jab: 'Tenaga Pengajar',
       gol: 'III/a',
+      tmt: '2024-09-01',
       hp: '081298765432',
       elig: false
     });
