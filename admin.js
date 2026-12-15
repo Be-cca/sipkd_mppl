@@ -49,14 +49,14 @@ const out = id => {
   toast('Dosen dikeluarkan dari database');
 };
 
-const mk = (id, n, fk, p, j, gol, hp) => {
+const mk = (id, n, fk, p, j, gol, tmt, hp) => {
   id = id.trim();
   n = n.trim();
   if (!id || !n) return toast('NIDN dan nama wajib diisi');
   if (!fk || !p) return toast('Fakultas dan program studi wajib diisi');
   if (!gol) return toast('Golongan wajib diisi');
   if (D.dos.some(d => d.id == id)) return toast('NIDN sudah terdaftar');
-  D.dos.push({ id, n, fk, pr: p, jab: j, gol, hp: hp || '', elig: j !== 'Tenaga Pengajar' });
+  D.dos.push({ id, n, fk, pr: p, jab: j, gol, tmt: tmt || '', hp: hp || '', elig: j !== 'Tenaga Pengajar' });
   N(id, 'g', 'Akun dibuat', 'Selamat datang di SIPKD', 'Umum');
   L('g', 'Admin mendaftarkan ' + n, 'Registrasi ' + id + ' · ' + fk + ' / ' + p);
   save();
@@ -74,9 +74,10 @@ const add = () => {
     ${sl('Program studi', 'a3', FAK[Object.keys(FAK)[0]])}
     ${sl('Jabatan', 'a4', ['Tenaga Pengajar', 'Asisten Ahli', 'Lektor', 'Lektor Kepala'])}
     ${sl('Golongan', 'a5', GOL)}
+    ${fi('TMT (Terhitung Mulai Tanggal)', 'a7', '', 'date')}
     ${fi('No. HP', 'a6', '08xxxxxxxxxx')}
     <p class="note">Kata sandi awal sama dengan NIDN/NUPTK.</p>
-    <button class="btn" onclick="mk($('#a1').value,$('#a2').value,$('#a0').value,$('#a3').value,$('#a4').value,$('#a5').value,$('#a6').value)">Simpan Dosen</button>
+    <button class="btn" onclick="mk($('#a1').value,$('#a2').value,$('#a0').value,$('#a3').value,$('#a4').value,$('#a5').value,$('#a7').value,$('#a6').value)">Simpan Dosen</button>
     <button class="btn w" onclick="cl()">Batal</button>
   `);
   setTimeout(() => {
@@ -287,7 +288,7 @@ const detail = id => {
       <h3 style="margin:0">${d.n}</h3>
       ${bd(isElig ? 'Eligible (Tahap 2)' : 'Belum Eligible (Tahap 1)', isElig ? 'g' : 'r')}
     </div>
-    <p class="note" style="margin:0 0 12px">NIDN ${d.id} · ${d.jab} · Gol. ${d.gol || '-'} · ${d.fk || '-'} / ${d.pr}${d.hp ? ' · ' + d.hp : ''}</p>
+    <p class="note" style="margin:0 0 12px">NIDN ${d.id} · ${d.jab} · Gol. ${d.gol || '-'} · TMT ${d.tmt ? fmt(d.tmt) : '-'} · ${d.fk || '-'} / ${d.pr}${d.hp ? ' · ' + d.hp : ''}</p>
 
     <div style="border:1px solid var(--b);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:rgba(128,128,128,0.04)">
       <p style="margin:0 0 6px"><b>${isElig ? '1. Pengurusan Kenaikan JAD (Wajib Selesai Dulu)' : '1. Syarat Eligible JAD'}</b> <b style="float:right">${pr(id, 'j')} dari ${syJList.length}</b></p>
@@ -745,7 +746,7 @@ P.admin = {
         sl('Fakultas', 'r0', Object.keys(FAK)) +
         sl('Program studi', 'r3', FAK[Object.keys(FAK)[0]]) +
         sl('Golongan', 'r5', GOL) +
-        `<button class="btn" style="margin-top:14px" onclick="mk($('#r1').value,$('#r2').value,$('#r0').value,$('#r3').value,'Asisten Ahli',$('#r5').value,'')">Daftarkan Dosen</button>`)}
+        `<button class="btn" style="margin-top:14px" onclick="mk($('#r1').value,$('#r2').value,$('#r0').value,$('#r3').value,'Asisten Ahli',$('#r5').value,'','')">Daftarkan Dosen</button>`)}
       ${c('Pindah Tempat / Keluar',
         (D.rq.map(r => li('', dn(r.d), r.a.replace(/pindah tugas/gi, 'Pindah tempat') + ' · ' + r.tg, `<button class="btn w d" onclick="out('${r.d}')">Keluarkan</button>`)).join('') || '<p class="note" style="margin:0">Tidak ada pengajuan.</p>') +
         '<p class="note">Akun dinonaktifkan dan data dikeluarkan dari database. Tercatat di log admin.</p>')}
