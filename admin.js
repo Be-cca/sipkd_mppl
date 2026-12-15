@@ -1,16 +1,23 @@
-/* admin.js: layar Admin BAAD (Fakultas/Prodi/Golongan Wajib, Filter Multi-Kriteria, Folder Per Dosen/Jenis, Pengumuman, & Buka Periode Serdos) */
-const act = (id, ok) => {
+/* admin.js: layar Admin BAAD (Menu Verifikasi Terpisah JAD & Serdos, Unduh per Kategori, Tombol Perbaikan, & Pengumuman) */
+const act = (id, ok, katOverride) => {
   const b = D.ber.find(x => x.id == id);
   const ct = $('#ct').value.trim();
-  if (!ok && !ct) return toast('Catatan wajib diisi jika menolak');
-  b.s = ok ? 'Terverifikasi' : 'Ditolak';
+  if (!ok && !ct) return toast('Catatan wajib diisi jika meminta perbaikan');
+  b.s = ok ? 'Terverifikasi' : 'Perbaikan';
   b.c = ct;
-  NJ(b.d, ok ? 'g' : 'r', jenisBerkas(b), ok ? 'Berkas disetujui' : 'Berkas ditolak', b.t + (ct ? ' · ' + ct : '') + ' · oleh Admin BAAD');
-  L(ok ? 'g' : 'r', 'Admin ' + (ok ? 'menyetujui ' : 'menolak ') + b.t, dn(b.d));
+  const katLabel = katOverride || jenisBerkas(b);
+  NJ(
+    b.d,
+    ok ? 'g' : 'r',
+    katLabel === 'Umum' ? jenisBerkas(b) : katLabel,
+    ok ? 'Berkas disetujui' : 'Berkas perlu perbaikan',
+    b.t + (ct ? ' · ' + ct : '') + ' · oleh Admin BAAD'
+  );
+  L(ok ? 'g' : 'r', 'Admin ' + (ok ? 'menyetujui ' : 'meminta perbaikan ') + b.t, dn(b.d));
   save();
   S.sel = 0;
   draw(true);
-  toast(ok ? 'Berkas disetujui' : 'Berkas ditolak');
+  toast(ok ? 'Berkas disetujui' : 'Status berkas diubah menjadi Perbaikan');
 };
 
 const setElig = (id, statusElig) => {
@@ -279,7 +286,7 @@ const detail = id => {
   const berJad    = B.filter(b => jenisJad.has(b.t));
 
   const renderItemBerkas = b => {
-    const ic = b.s == 'Terverifikasi' ? 'g' : b.s == 'Ditolak' ? 'r' : 'y';
+    const ic = b.s == 'Terverifikasi' ? 'g' : (b.s == 'Ditolak' || b.s == 'Perbaikan') ? 'r' : 'y';
     return li(ic, b.t, b.f + ' · ' + b.s + (b.c ? ' (' + b.c + ')' : ''));
   };
 
@@ -340,13 +347,19 @@ const dataUrlToBlob = async dataUrl => {
   return await res.blob();
 };
 
-// --- Unduh Berkas: Folder per dosen ([NIDN]_[Nama] / JAD atau Serdos / namafile) ---
-const dlToDosenFolder = async id => {
+// Helper cek apakah berkas termasuk kategori pengurusan tertentu ('JAD' | 'Serdos')
+const isBerkasKategori = (b, kat) => {
+  const kode = kat === 'Serdos' ? 's' : 'j';
+  return getSyaratDosen(b.d, kode).some(x => x.j === b.t);
+};
+
+// --- Unduh Berkas Satuan ke Folder Pengurusan (JAD / Serdos) ---
+const dlToDosenFolder = async (id, katOverride) => {
   const v = D.ber.find(x => x.id == id);
   if (!v || !v.url) return toast('Berkas tidak memiliki lampiran fisik');
   const bersih    = s => String(s).replace(/[\\/:*?"<>|]/g, '_').trim();
   const namaDosen = bersih(v.d + '_' + dn(v.d));
-  const sub       = jenisBerkas(v);
+  const sub       = katOverride || jenisBerkas(v);
   const namaFile  = bersih(v.f);
   const blob      = await dataUrlToBlob(v.url);
 
@@ -359,7 +372,7 @@ const dlToDosenFolder = async id => {
       const writable = await fh.createWritable();
       await writable.write(blob);
       await writable.close();
-      toast('Tersimpan di ' + namaDosen + '/' + sub);
+      toast('Tersimpan di ' + namaDosen + '/' + sub + '/' + namaFile);
       return;
     } catch (err) {
       if (err && err.name === 'AbortError') return;
@@ -373,6 +386,45 @@ const dlToDosenFolder = async id => {
   a.click();
   a.remove();
   toast('Mengunduh ' + a.download);
+};
+
+// --- Unduh Semua Berkas Milik Dosen Sesuai Pengurusan (JAD / Serdos) ---
+const dlAllKategoriDosen = async (dosenId, kat) => {
+  const list = D.ber.filter(b => String(b.d) === String(dosenId) && isBerkasKategori(b, kat) && b.url);
+  if (!list.length) return toast('Tidak ada lampiran fisik berkas ' + kat + ' untuk dosen ini');
+
+  const bersih    = s => String(s).replace(/[\\/:*?"<>|]/g, '_').trim();
+  const namaDosen = bersih(dosenId + '_' + dn(dosenId));
+
+  if (typeof window.showDirectoryPicker === 'function') {
+    try {
+      const rootDir  = await window.showDirectoryPicker({ mode: 'readwrite' });
+      const dosenDir = await rootDir.getDirectoryHandle(namaDosen, { create: true });
+      const subDir   = await dosenDir.getDirectoryHandle(kat, { create: true });
+      for (const item of list) {
+        const blob = await dataUrlToBlob(item.url);
+        const fh = await subDir.getFileHandle(bersih(item.f), { create: true });
+        const writable = await fh.createWritable();
+        await writable.write(blob);
+        await writable.close();
+      }
+      toast(list.length + ' berkas ' + kat + ' tersimpan di ' + namaDosen + '/' + kat);
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+
+  for (const item of list) {
+    const blob = await dataUrlToBlob(item.url);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = namaDosen + ' - ' + kat + ' - ' + bersih(item.f);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+  toast('Mengunduh ' + list.length + ' berkas ' + kat + ' (' + dn(dosenId) + ')');
 };
 
 // --- Renderer PDF & Gambar Fit-to-Page dengan Zoom In / Zoom Out / Reset Fit ---
@@ -462,7 +514,8 @@ const openDoc = id => {
   }
 };
 
-const renderPreview = v => {
+const renderPreview = (v, katOverride) => {
+  const sub = katOverride || jenisBerkas(v);
   if (!v.url) {
     return '<div class="drop" style="border-style:solid;border-color:var(--b);text-align:center;padding:24px 14px"><b>' + v.f + '</b><small class="note" style="display:block;margin-top:4px">Berkas contoh bawaan sistem (belum ada lampiran fisik yang diunggah).</small></div>';
   }
@@ -477,7 +530,7 @@ const renderPreview = v => {
     _imgZoom[v.id] = 1;
   }
 
-  let viewerHtml = '<div style="padding:28px 16px;text-align:center;color:#fff"><b>' + v.f + '</b><p class="note">Pratinjau langsung tersedia untuk PDF dan gambar. Klik tombol di bawah untuk mengunduh ke folder dosen.</p></div>';
+  let viewerHtml = '<div style="padding:28px 16px;text-align:center;color:#fff"><b>' + v.f + '</b><p class="note">Pratinjau langsung tersedia untuk PDF dan gambar. Klik tombol di bawah untuk mengunduh berkas pengurusan ' + sub + '.</p></div>';
 
   if (isImg) {
     viewerHtml = '<div style="background:#1f1f23">' +
@@ -516,13 +569,65 @@ const renderPreview = v => {
   return '<div style="border:1.5px solid var(--b);border-radius:12px;overflow:hidden;background:#1f1f23;width:100%">' +
     viewerHtml +
     '<div style="display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;background:#141416;align-items:center;justify-content:space-between;border-top:1px solid rgba(255,255,255,0.08)">' +
-      '<small style="color:#d4d4d8;font-size:11.5px">Folder: <b>' + v.d + '_' + dn(v.d) + '/' + jenisBerkas(v) + '</b></small>' +
+      '<small style="color:#d4d4d8;font-size:11.5px">Folder: <b>' + v.d + '_' + dn(v.d) + '/' + sub + '</b></small>' +
       '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
         fullscreenBtn +
-        '<button type="button" class="btn" style="margin:0;padding:8px 14px;font-size:12px" onclick="dlToDosenFolder(' + v.id + ')">Unduh ke Folder Dosen</button>' +
+        '<button type="button" class="btn" style="margin:0;padding:8px 14px;font-size:12px" onclick="dlToDosenFolder(' + v.id + ',\'' + sub + '\')">Unduh Berkas (' + sub + ')</button>' +
       '</div>' +
     '</div>' +
   '</div>';
+};
+
+// --- Halaman Verifikasi Terpisah Per Pengurusan ('JAD' | 'Serdos') ---
+const renderVerifKategori = kat => {
+  const k = S.vt || 'm';
+  const statusList = VT[k][1];
+  const semuaKategori = D.ber.filter(b => isBerkasKategori(b, kat));
+  const Q = semuaKategori.filter(b => statusList.includes(b.s));
+  const v = Q.find(b => b.id == S.sel) || Q[0];
+
+  const judulHalaman = kat === 'JAD'
+    ? 'Verifikasi Berkas Kenaikan JAD'
+    : 'Verifikasi Berkas Sertifikasi Dosen (Serdos)';
+
+  return ['Verifikator BAAD · Pengurusan ' + kat, judulHalaman, `
+    <div class="tabs">${Object.entries(VT).map(([a, [l, stArr]]) =>
+      `<button class="${k == a ? 'on' : ''}" onclick="S.vt='${a}';S.sel=0;draw()">${l} ${semuaKategori.filter(b => stArr.includes(b.s)).length}</button>`
+    ).join('')}</div>
+
+    <div class="grid" style="grid-template-columns:minmax(220px,0.75fr) minmax(340px,1.45fr)">
+      ${c('Antrean Berkas ' + kat, Q.map(x => `
+        <div class="li" style="cursor:pointer;${v && x.id == v.id ? 'background:var(--ys);border-radius:10px;padding:11px 10px;' : ''}" onclick="S.sel=${x.id};draw(true)">
+          <div>
+            <b>${dn(x.d)}</b>
+            <small>${x.t} · ${x.tg}</small>
+          </div>
+        </div>
+      `).join('') || '<p class="note" style="margin:0">Tidak ada berkas ' + kat + ' pada tab ini.</p>')}
+
+      ${c('Tinjau & Unduh Berkas ' + kat, v ? `
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px">
+          <div>
+            <b>${dn(v.d)}</b> ${bd(kat, kat === 'Serdos' ? 'g' : '')}
+            <br><small class="note">${v.t} · ${v.f} · ${v.tg}</small>
+          </div>
+          <button type="button" class="btn w" style="margin:0;padding:6px 12px;font-size:12px" onclick="dlAllKategoriDosen('${v.d}','${kat}')">Unduh Semua Berkas ${kat} Dosen Ini</button>
+        </div>
+
+        <label>Pratinjau dokumen</label>
+        ${renderPreview(v, kat)}
+
+        ${v.s == 'Menunggu'
+          ? `<label>Catatan (wajib diisi jika perlu perbaikan)</label>
+             <textarea id="ct" rows="3" placeholder="Tulis catatan bagian berkas yang perlu diperbaiki…"></textarea>
+             <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px">
+               <button class="btn" onclick="act(${v.id},1,'${kat}')">Setujui</button>
+               <button class="btn w d" onclick="act(${v.id},0,'${kat}')">Perbaikan</button>
+             </div>`
+          : `<p style="margin-top:10px">${bd(v.s === 'Ditolak' ? 'Perbaikan' : v.s, (v.s == 'Ditolak' || v.s == 'Perbaikan') ? 'r' : 'g')} <small class="note">${v.c}</small></p>`
+        }` : '<p class="note" style="margin:0">Pilih berkas ' + kat + ' dari antrean di sebelah kiri.</p>', '" style="min-width:0;overflow:hidden')}
+    </div>
+  `];
 };
 
 // --- Ekspor Excel (.xls) termasuk kolom Fakultas & Golongan ---
@@ -646,7 +751,11 @@ P.admin = {
           ${srdAktif ? '<button class="btn w d" onclick="tutupSerdos()">Tutup Periode Serdos</button>' : ''}
         </div>
       `) +
-      c('Berkas Menunggu Verifikasi', W.map(b => li('y', dn(b.d), '[' + jenisBerkas(b) + '] ' + b.t + ' · ' + b.tg, `<button class="btn w" onclick="S.sel=${b.id};S.vt='m';S.pg='verif';draw()">Tinjau</button>`)).join('') || '<p class="note" style="margin:0">Semua berkas sudah diverifikasi.</p>')];
+      c('Berkas Menunggu Verifikasi', W.map(b => {
+        const jns = jenisBerkas(b);
+        const targetPg = jns === 'Serdos' ? 'verif_serdos' : 'verif_jad';
+        return li('y', dn(b.d), '[' + jns + '] ' + b.t + ' · ' + b.tg, `<button class="btn w" onclick="S.sel=${b.id};S.vt='m';S.pg='${targetPg}';draw()">Tinjau</button>`);
+      }).join('') || '<p class="note" style="margin:0">Semua berkas sudah diverifikasi.</p>')];
   },
   dosen: () => ['Kelola', 'Data Dosen', c('', `
     <div style="display:flex;gap:10px;margin-bottom:10px">
@@ -719,25 +828,8 @@ P.admin = {
       `)}
     </div>
   `],
-  verif: () => {
-    const k = S.vt || 'm';
-    const Q = D.ber.filter(b => b.s == VT[k][1]);
-    const v = Q.find(b => b.id == S.sel) || Q[0];
-    return ['Verifikator BAAD (Sir / Staf)', 'Verifikasi Berkas', `
-      <div class="tabs">${Object.entries(VT).map(([a, [l, s]]) => `<button class="${k == a ? 'on' : ''}" onclick="S.vt='${a}';S.sel=0;draw()">${l} ${D.ber.filter(b => b.s == s).length}</button>`).join('')}</div>
-      <div class="grid" style="grid-template-columns:minmax(220px,0.75fr) minmax(340px,1.45fr)">
-        ${c('Antrean', Q.map(x => `<div class="li" style="cursor:pointer;${v && x.id == v.id ? 'background:var(--ys);border-radius:10px;padding:11px 10px;' : ''}" onclick="S.sel=${x.id};draw(true)"><div><b>${dn(x.d)}</b><small>[${jenisBerkas(x)}] ${x.t} · ${x.tg}</small></div></div>`).join('') || '<p class="note" style="margin:0">Tidak ada berkas.</p>')}
-        ${c('Tinjau Berkas', v ? `
-          <p><b>${dn(v.d)}</b> ${bd(jenisBerkas(v), jenisBerkas(v) === 'Serdos' ? 'g' : '')}<br><small class="note">${v.t} · ${v.f} · ${v.tg}</small></p>
-          <label>Pratinjau dokumen</label>
-          ${renderPreview(v)}
-          ${v.s == 'Menunggu'
-            ? `<label>Catatan (wajib jika ditolak)</label><textarea id="ct" rows="3" placeholder="Tulis alasan penolakan…"></textarea><div style="margin-top:12px"><button class="btn" onclick="act(${v.id},1)">Setujui</button><button class="btn w d" onclick="act(${v.id},0)">Tolak</button></div>`
-            : `<p style="margin-top:10px">${bd(v.s, v.s == 'Ditolak' ? 'r' : 'g')} <small class="note">${v.c}</small></p>`
-          }` : '<p class="note" style="margin:0">Pilih berkas dari antrean.</p>', '" style="min-width:0;overflow:hidden')}
-      </div>
-    `];
-  },
+  verif_jad:    () => renderVerifKategori('JAD'),
+  verif_serdos: () => renderVerifKategori('Serdos'),
   reg: () => ['Dikelola admin BAAD', 'Registrasi dan Keluar', `
     <div class="grid">
       ${c('Registrasi Dosen',
