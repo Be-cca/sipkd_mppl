@@ -1,4 +1,4 @@
-/* core.js: sesi login persisten, konfigurasi dinamis Admin & WR 1, pemisahan Syarat Eligible (Tahap 1) & Syarat Pengurusan (Tahap 2), Notifikasi Terpisah & Aturan JAD -> Serdos */
+/* core.js: sesi login persisten, konfigurasi dinamis Admin & WR 1, logo WhatsApp SVG, pemisahan Syarat Eligible (Tahap 1) & Syarat Pengurusan (Tahap 2), Notifikasi Terpisah & Aturan JAD -> Serdos */
 
 const LOGO = document.querySelector('img').src;
 const $ = s => document.querySelector(s);
@@ -48,6 +48,12 @@ const formatWaLink = num => {
   if (clean.startsWith('0')) clean = '62' + clean.slice(1);
   return 'https://wa.me/' + clean;
 };
+
+// Logo WhatsApp SVG (bulat hijau, gagang telepon putih)
+const WA_ICON = `<svg width="16" height="16" viewBox="0 0 32 32" style="vertical-align:-3px;margin-right:5px;flex-shrink:0" aria-hidden="true">
+  <path fill="#25D366" d="M16 3C8.82 3 3 8.82 3 16c0 2.31.6 4.55 1.75 6.53L3 29l6.68-1.73A12.94 12.94 0 0 0 16 29c7.18 0 13-5.82 13-13S23.18 3 16 3z"/>
+  <path fill="#FFFFFF" d="M22.25 19.35c-.3-.15-1.78-.88-2.05-.98-.28-.1-.48-.15-.68.15-.2.3-.78.98-.95 1.18-.18.2-.35.22-.65.07-.3-.15-1.27-.47-2.42-1.49-.9-.8-1.5-1.79-1.68-2.09-.18-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.68-1.63-.93-2.23-.24-.58-.49-.5-.68-.51h-.58c-.2 0-.52.08-.8.37-.27.3-1.05 1.02-1.05 2.5s1.07 2.9 1.22 3.1c.15.2 2.11 3.22 5.12 4.52.71.31 1.27.49 1.7.63.72.23 1.37.2 1.88.12.57-.09 1.78-.73 2.03-1.43.25-.7.25-1.3.18-1.43-.08-.13-.28-.2-.58-.35z"/>
+</svg>`;
 
 // --- TAHAP 1: Syarat Eligible (Untuk Dosen Belum Eligible) ---
 const SYARAT_ELIGIBLE = {
@@ -261,8 +267,8 @@ const getContactHtml = () => {
   return c('Hubungi admin BAAD', `
     <p style="margin:0;line-height:1.6">
       <b>${adm.nama}</b><br>
-      <a href="${formatWaLink(adm.wa)}" target="_blank" style="color:var(--g);font-weight:700;text-decoration:none">
-        💬 ${adm.wa} (WhatsApp)
+      <a href="${formatWaLink(adm.wa)}" target="_blank" style="color:var(--g);font-weight:700;text-decoration:none;display:inline-flex;align-items:center">
+        ${WA_ICON}${adm.wa} (WhatsApp)
       </a><br>
       <small class="note">${adm.jam}</small>
     </p>
