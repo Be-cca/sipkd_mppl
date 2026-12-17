@@ -1,4 +1,4 @@
-/* core.js: sesi login persisten, pemisahan Syarat Eligible (Tahap 1) & Syarat Pengurusan (Tahap 2), Notifikasi Terpisah & Aturan JAD -> Serdos */
+/* core.js: sesi login persisten, konfigurasi dinamis Admin & WR 1, pemisahan Syarat Eligible (Tahap 1) & Syarat Pengurusan (Tahap 2), Notifikasi Terpisah & Aturan JAD -> Serdos */
 
 const LOGO = document.querySelector('img').src;
 const $ = s => document.querySelector(s);
@@ -18,6 +18,35 @@ const saveS = () => {
   try {
     localStorage.setItem(SK, JSON.stringify({ role: S.role, pg: S.pg, me: S.me }));
   } catch (e) {}
+};
+
+// --- KONFIGURASI DINAMIS AKUN ADMIN BAAD & WR 1 ---
+const ensureCfg = () => {
+  if (typeof D === 'undefined') return;
+  if (!D.cfg) D.cfg = {};
+  if (!D.cfg.admin) {
+    D.cfg.admin = {
+      nama: 'Sir',
+      id: 'admin.baad',
+      pw: 'demo1234',
+      wa: '081200000000',
+      jam: 'Senin-Jumat · 08.00-16.00'
+    };
+  }
+  if (!D.cfg.wr) {
+    D.cfg.wr = {
+      nama: 'WR 1',
+      id: 'wr1.unika',
+      pw: 'demo1234'
+    };
+  }
+};
+
+// Format nomor WA menjadi tautan https://wa.me/62...
+const formatWaLink = num => {
+  let clean = String(num || '').replace(/\D/g, '');
+  if (clean.startsWith('0')) clean = '62' + clean.slice(1);
+  return 'https://wa.me/' + clean;
 };
 
 // --- TAHAP 1: Syarat Eligible (Untuk Dosen Belum Eligible) ---
@@ -69,6 +98,7 @@ const getSyaratDosen = (id, k) => {
 const ensureDemoDosen = () => {
   if (typeof D === 'undefined' || !Array.isArray(D.dos)) return;
   if (typeof migrasiDosen === 'function') migrasiDosen();
+  ensureCfg();
 
   if (!D.sy) D.sy = { s: [], j: [] };
   if (D.sy.s.length === 0) D.sy.s = SYARAT_PENGURUSAN.s.map(x => ({ ...x }));
@@ -224,9 +254,21 @@ const bye = () => modal(`
   </div>
 `);
 
-const contact = c('Hubungi admin BAAD', `
-  <p style="margin:0">+62 812-0000-0000<br><small class="note">Senin-Jumat · 08.00-16.00</small></p>
-`);
+// Kartu kontak Admin BAAD dinamis (mendukung ${contact} langsung maupun getContactHtml())
+const getContactHtml = () => {
+  ensureCfg();
+  const adm = D.cfg.admin;
+  return c('Hubungi admin BAAD', `
+    <p style="margin:0;line-height:1.6">
+      <b>${adm.nama}</b><br>
+      <a href="${formatWaLink(adm.wa)}" target="_blank" style="color:var(--g);font-weight:700;text-decoration:none">
+        💬 ${adm.wa} (WhatsApp)
+      </a><br>
+      <small class="note">${adm.jam}</small>
+    </p>
+  `);
+};
+const contact = { toString: () => getContactHtml() };
 
 // Helper Data, Sinkronisasi Cloud, Log, & Perhitungan
 const save = () => {
@@ -364,24 +406,18 @@ const togPw = showForce => {
   }
 };
 
-const AKUN_KHUSUS = [
-  { id: 'admin.baad', pass: 'demo1234', role: 'admin' },
-  { id: '1985010101', pass: 'admin123', role: 'admin' },
-  { id: 'wr1.unika',  pass: 'demo1234', role: 'wr' },
-  { id: '0901017501', pass: 'wr123456', role: 'wr' }
-];
-
 const lgin = e => {
   e.preventDefault();
   ensureDemoDosen();
+  ensureCfg();
   const u = $('#u').value.trim();
   const p = $('#p').value;
   if (!u || !p) return toast('Isi NIDN/NUPTK dan kata sandi');
 
-  const khusus = AKUN_KHUSUS.find(a => a.id.toLowerCase() === u.toLowerCase());
-  if (khusus) {
-    if (khusus.pass !== p) return toast('Kata sandi salah');
-    S.role = khusus.role;
+  // Login Admin BAAD (mendukung ID & sandi baru dari menu Akun Saya)
+  if (u.toLowerCase() === D.cfg.admin.id.toLowerCase() || u.toLowerCase() === 'admin.baad') {
+    if (p !== D.cfg.admin.pw) return toast('Kata sandi Admin salah');
+    S.role = 'admin';
     S.me = null;
     S.pg = null;
     saveS();
@@ -389,6 +425,18 @@ const lgin = e => {
     return;
   }
 
+  // Login WR 1 (mendukung ID & sandi baru dari menu Akun Saya)
+  if (u.toLowerCase() === D.cfg.wr.id.toLowerCase() || u.toLowerCase() === 'wr1.unika') {
+    if (p !== D.cfg.wr.pw) return toast('Kata sandi WR 1 salah');
+    S.role = 'wr';
+    S.me = null;
+    S.pg = null;
+    saveS();
+    draw();
+    return;
+  }
+
+  // Login Dosen
   const d = D.dos.find(x => String(x.id).toLowerCase() === u.toLowerCase());
   if (d) {
     const sandiDosen = d.pw || d.p || 'demo1234';
@@ -444,6 +492,7 @@ const P = {};
 
 function draw(keepScroll = false) {
   ensureDemoDosen();
+  ensureCfg();
   const r = S.role;
   $('#lg').style.display = r ? 'none' : 'grid';
   $('#app').style.display = r ? 'grid' : 'none';
@@ -457,7 +506,11 @@ function draw(keepScroll = false) {
 
   const n = NAV[r];
   const m = me();
-  const u = r == 'dosen' ? [m.n, 'Dosen · ' + (m.fk || fakOf(m.pr) || '-') + ' · ' + m.pr] : U[r];
+  const u = r == 'dosen'
+    ? [m.n, 'Dosen · ' + (m.fk || fakOf(m.pr) || '-') + ' · ' + m.pr]
+    : r == 'admin'
+      ? [D.cfg.admin.nama, 'Admin BAAD · Verifikator']
+      : [D.cfg.wr.nama, 'Wakil Rektor 1 · Mode Pantau'];
   if (!n.some(x => x[0] == S.pg)) S.pg = n[0][0];
   saveS();
 
