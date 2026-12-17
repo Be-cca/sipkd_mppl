@@ -1,4 +1,4 @@
-/* admin.js: layar Admin BAAD (Menu Verifikasi Terpisah JAD & Serdos, Unduh per Kategori, Tombol Perbaikan, & Pengumuman) */
+/* admin.js: layar Admin BAAD (Menu Verifikasi Terpisah JAD & Serdos, Unduh per Kategori, Tombol Perbaikan, Pengumuman, & Ganti Akun Admin/WR 1) */
 const act = (id, ok, katOverride) => {
   const b = D.ber.find(x => x.id == id);
   const ct = $('#ct').value.trim();
@@ -142,6 +142,43 @@ const sd = () => {
   save();
   draw(true);
   toast('Batas waktu disimpan');
+};
+
+// --- FUNGSI GANTI DATA ADMIN BAAD & WR 1 ---
+const simpanAdminBaru = () => {
+  ensureCfg();
+  const nama = $('#adm-nama').value.trim();
+  const id   = $('#adm-id').value.trim();
+  const pw   = $('#adm-pw').value.trim();
+  const wa   = $('#adm-wa').value.trim();
+  const jam  = $('#adm-jam').value.trim();
+
+  if (!nama || !id || !pw || !wa) {
+    return toast('Nama, Username/NIDN, Kata Sandi, dan Nomor WA wajib diisi');
+  }
+
+  D.cfg.admin = { nama, id, pw, wa, jam: jam || 'Senin-Jumat · 08.00-16.00' };
+  L('g', 'Admin memperbarui data akun Admin BAAD', 'Admin aktif: ' + nama + ' · WA: ' + wa);
+  save();
+  draw(true);
+  toast('Data & Nomor WA Admin BAAD baru berhasil disimpan!');
+};
+
+const simpanWrBaru = () => {
+  ensureCfg();
+  const nama = $('#wr-nama').value.trim();
+  const id   = $('#wr-id').value.trim();
+  const pw   = $('#wr-pw').value.trim();
+
+  if (!nama || !id || !pw) {
+    return toast('Nama, Username/NIDN, dan Kata Sandi WR 1 wajib diisi');
+  }
+
+  D.cfg.wr = { nama, id, pw };
+  L('g', 'Admin mengganti akun Wakil Rektor 1', 'WR 1 aktif: ' + nama + ' (' + id + ')');
+  save();
+  draw(true);
+  toast('Akun Wakil Rektor 1 (WR 1) berhasil diganti!');
 };
 
 // --- FUNGSI PENGUMUMAN ADMIN BAAD ---
@@ -741,7 +778,7 @@ P.admin = {
   beranda: () => {
     const W = D.ber.filter(b => b.s == 'Menunggu');
     const srdAktif = D.srd && D.srd.buka;
-    return ['Admin BAAD · Verifikator', 'Halo, Admin', stt() +
+    return ['Admin BAAD · Verifikator', 'Halo, ' + D.cfg.admin.nama, stt() +
       c('Periode Serdos & Kuota ' + bd(srdAktif ? 'Dibuka · Kuota ' + D.srd.kuota : 'Ditutup', srdAktif ? 'g' : 'r'), `
         <p class="note" style="margin:0 0 10px">${srdAktif
           ? 'Periode Serdos sedang dibuka dengan kuota <b>' + D.srd.kuota + '</b> dosen (terisi ' + terisiSerdos() + '). Hanya dosen dengan berkas JAD terverifikasi yang dapat mengurus Serdos.'
@@ -845,11 +882,47 @@ P.admin = {
     </div>
   `],
   lap: lapAdmin,
-  akun: () => ['Admin BAAD · Verifikator', 'Akun Saya', `
-    <div class="grid">
-      ${akunBox('Sir', 'Admin BAAD · Verifikator', 'Aktif')}
-      ${c('Keamanan dan Pengguna', [['Reset sandi pengguna', 'Atur ulang sandi dosen dari Data Dosen'], ['Log aktivitas', 'Lihat di menu Laporan']].map(x => li('', x[0], x[1])).join(''))}
-    </div>
-    <button class="btn w" onclick="resetD()">Reset Data Demo</button>
-  `]
+  akun: () => {
+    ensureCfg();
+    const adm = D.cfg.admin;
+    const wr  = D.cfg.wr;
+    return ['Admin BAAD · Verifikator', 'Akun Saya', `
+      <div class="grid">
+        ${akunBox(adm.nama, 'Admin BAAD · Verifikator · 💬 ' + adm.wa, 'Aktif')}
+        ${c('Keamanan dan Pengguna', [
+          ['Reset sandi pengguna', 'Atur ulang sandi dosen dari Data Dosen'],
+          ['Log aktivitas', 'Lihat di menu Laporan'],
+          ['Akun WR 1 Aktif', wr.nama + ' (ID: ' + wr.id + ')']
+        ].map(x => li('', x[0], x[1])).join(''))}
+      </div>
+
+      <div class="grid" style="margin-top:16px">
+        ${c('Ganti Data & Nomor WA Admin BAAD', `
+          <p class="note" style="margin:0 0 10px">Jika Admin BAAD berganti, perbarui data dan nomor WhatsApp di bawah ini agar kontak di sisi dosen langsung berubah.</p>
+          ${fi('Nama Admin BAAD', 'adm-nama', 'Nama admin baru', 'text', adm.nama)}
+          ${fi('Username / NIDN Login Admin', 'adm-id', 'Mis. admin.baad', 'text', adm.id)}
+          ${fi('Kata Sandi Admin', 'adm-pw', 'Kata sandi baru', 'text', adm.pw)}
+          ${fi('💬 Nomor WhatsApp Admin (WA)', 'adm-wa', 'Contoh: 0812xxxxxxxx', 'text', adm.wa)}
+          ${fi('Jam Layanan', 'adm-jam', 'Senin-Jumat · 08.00-16.00', 'text', adm.jam)}
+          <div style="margin-top:14px">
+            <button type="button" class="btn" onclick="simpanAdminBaru()">Simpan Data Admin Baru</button>
+          </div>
+        `)}
+
+        ${c('Ganti Akun Wakil Rektor 1 (WR 1)', `
+          <p class="note" style="margin:0 0 10px">Jika pejabat Wakil Rektor 1 berganti, ubah nama, username/NIDN, dan kata sandi WR 1 di sini.</p>
+          ${fi('Nama Wakil Rektor 1', 'wr-nama', 'Nama & gelar WR 1 baru', 'text', wr.nama)}
+          ${fi('Username / NIDN Login WR 1', 'wr-id', 'Mis. wr1.unika', 'text', wr.id)}
+          ${fi('Kata Sandi WR 1', 'wr-pw', 'Kata sandi WR 1 baru', 'text', wr.pw)}
+          <div style="margin-top:14px">
+            <button type="button" class="btn" onclick="simpanWrBaru()">Simpan Akun WR 1 Baru</button>
+          </div>
+        `)}
+      </div>
+
+      <div style="margin-top:12px">
+        <button class="btn w" onclick="resetD()">Reset Data Demo</button>
+      </div>
+    `];
+  }
 };
