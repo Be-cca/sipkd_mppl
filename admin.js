@@ -1,4 +1,4 @@
-/* admin.js: layar Admin BAAD (Tahap 1-3: Daftar Eligibilitas JAD/Serdos & Toggle Pengumuman, Verifikasi Terpisah, Unduh per Kategori, Ganti Akun Admin/WR 1) */
+/* admin.js: layar Admin BAAD (Tahap 1-5: Daftar Eligibilitas, Toggle Pengumuman, Daftar Dosen yang Sudah Memasukkan Berkas, & Pengumuman Hasil Naik JAD / Lulus Serdos) */
 const act = (id, ok, katOverride) => {
   const b = D.ber.find(x => x.id == id);
   const ct = $('#ct').value.trim();
@@ -45,7 +45,6 @@ const setEligDosen = (id, jenis, val) => {
   draw(true);
 };
 
-// Kompatibilitas modal detail lama
 const setElig = (id, statusElig) => {
   const d = D.dos.find(x => String(x.id) === String(id));
   if (!d) return;
@@ -77,6 +76,50 @@ const togBuka = k => {
   L(D.cfg.buka[k] ? 'g' : 'r', `Pengumuman ${nm}`, D.cfg.buka[k] ? 'Dibuka untuk dosen eligible' : 'Ditutup');
   save();
   toast(`Pengumuman ${nm} ${D.cfg.buka[k] ? 'dibuka' : 'ditutup'}`);
+  draw(true);
+};
+
+// Tahap 5: Tetapkan & Umumkan Hasil Pengurusan (Naik JAD / Lulus Serdos)
+const tambahHasil = () => {
+  ensureTahap13();
+  const dId   = $('#hs-dos').value;
+  const jenis = $('#hs-jenis').value;
+  const hasil = $('#hs-txt').value.trim();
+  const ket   = $('#hs-ket').value.trim();
+
+  if (!dId || !hasil) return toast('Pilih dosen dan isi hasil pengurusan (mis. Naik Lektor / Lulus Serdos)');
+
+  const item = {
+    id: Date.now(),
+    d: dId,
+    jenis,
+    hasil,
+    ket,
+    tg: fmt(Date.now())
+  };
+  D.hasil.unshift(item);
+
+  NJ(
+    dId,
+    'g',
+    jenis,
+    `Pengumuman Hasil: ${hasil}`,
+    `Selamat! Anda dinyatakan ${hasil}${ket ? ' (' + ket + ')' : ''}. Silakan lakukan pemutakhiran data SK terbaru, TMT, dan KUM.`
+  );
+  L('g', `Pengumuman Hasil ${jenis}`, `${dn(dId)} → ${hasil}`);
+  $('#hs-txt').value = '';
+  $('#hs-ket').value = '';
+  save();
+  toast(`Hasil ${jenis} untuk ${dn(dId)} berhasil diumumkan!`);
+  draw(true);
+};
+
+const hapusHasil = id => {
+  ensureTahap13();
+  if (!confirm('Hapus pengumuman hasil ini?')) return;
+  D.hasil = D.hasil.filter(h => h.id !== id);
+  save();
+  toast('Pengumuman hasil dihapus');
   draw(true);
 };
 
@@ -683,22 +726,53 @@ const renderPreview = (v, katOverride) => {
   '</div>';
 };
 
+// Tahap 4: Rekap Daftar Dosen yang Sudah Memasukkan Berkas per kategori
+const renderDaftarPengumpul = (kat, semuaKategori) => {
+  const dosenIds = [...new Set(semuaKategori.map(b => b.d))];
+  if (!dosenIds.length) {
+    return c(`Daftar Dosen yang Memasukkan Berkas ${kat}`, `<p class="note" style="margin:0">Belum ada dosen yang memasukkan berkas ${kat}.</p>`);
+  }
+  const rows = dosenIds.map(id => {
+    const milik = semuaKategori.filter(b => String(b.d) === String(id));
+    const vCnt = milik.filter(b => b.s === 'Terverifikasi').length;
+    const wCnt = milik.filter(b => b.s === 'Menunggu').length;
+    const pCnt = milik.filter(b => b.s === 'Perbaikan' || b.s === 'Ditolak').length;
+    const d = D.dos.find(x => String(x.id) === String(id));
+    return li(
+      wCnt ? 'y' : pCnt ? 'r' : 'g',
+      `${dn(id)}`,
+      `${id}${d ? ' · ' + d.pr : ''} · Total ${milik.length} berkas (${vCnt} disetujui, ${wCnt} menunggu, ${pCnt} perbaikan)`,
+      `<div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" class="btn w" style="min-height:32px;padding:0 10px;font-size:12px" onclick="dlAllKategoriDosen('${id}','${kat}')">Unduh Semua</button>
+      </div>`
+    );
+  }).join('');
+  return c(`Daftar Dosen yang Sudah Memasukkan Berkas ${kat} (${dosenIds.length} Dosen)`, rows);
+};
+
+// Halaman Verifikasi Terpisah + Tab Daftar Dosen Pengumpul (Tahap 4)
 const renderVerifKategori = kat => {
   const k = S.vt || 'm';
-  const statusList = VT[k][1];
   const semuaKategori = D.ber.filter(b => isBerkasKategori(b, kat));
-  const Q = semuaKategori.filter(b => statusList.includes(b.s));
-  const v = Q.find(b => b.id == S.sel) || Q[0];
+  const jmlDosen = new Set(semuaKategori.map(b => b.d)).size;
+
+  const tabsHtml = `<div class="tabs">${Object.entries(VT).map(([a, [l, stArr]]) =>
+    `<button class="${k == a ? 'on' : ''}" onclick="S.vt='${a}';S.sel=0;draw()">${l} ${semuaKategori.filter(b => stArr.includes(b.s)).length}</button>`
+  ).join('')}<button class="${k == 'list' ? 'on' : ''}" onclick="S.vt='list';S.sel=0;draw()">Daftar Dosen (${jmlDosen})</button></div>`;
 
   const judulHalaman = kat === 'JAD'
     ? 'Verifikasi Berkas Kenaikan JAD'
     : 'Verifikasi Berkas Sertifikasi Dosen (Serdos)';
 
-  return ['Verifikator BAAD · Pengurusan ' + kat, judulHalaman, `
-    <div class="tabs">${Object.entries(VT).map(([a, [l, stArr]]) =>
-      `<button class="${k == a ? 'on' : ''}" onclick="S.vt='${a}';S.sel=0;draw()">${l} ${semuaKategori.filter(b => stArr.includes(b.s)).length}</button>`
-    ).join('')}</div>
+  if (k === 'list') {
+    return ['Verifikator BAAD · Pengurusan ' + kat, judulHalaman, tabsHtml + renderDaftarPengumpul(kat, semuaKategori)];
+  }
 
+  const statusList = VT[k][1];
+  const Q = semuaKategori.filter(b => statusList.includes(b.s));
+  const v = Q.find(b => b.id == S.sel) || Q[0];
+
+  return ['Verifikator BAAD · Pengurusan ' + kat, judulHalaman, tabsHtml + `
     <div class="grid" style="grid-template-columns:minmax(220px,0.75fr) minmax(340px,1.45fr)">
       ${c('Antrean Berkas ' + kat, Q.map(x => `
         <div class="li" style="cursor:pointer;${v && x.id == v.id ? 'background:var(--ys);border-radius:10px;padding:11px 10px;' : ''}" onclick="S.sel=${x.id};draw(true)">
@@ -859,7 +933,6 @@ P.admin = {
       }).join('') || '<p class="note" style="margin:0">Semua berkas sudah diverifikasi.</p>')];
   },
 
-  // Tahap 2: Menu Data Dosen dengan Tab Semua Data & Daftar Eligibilitas
   dosen: () => {
     const tabDos = S.tab.dos || 'semua';
     const htmlSemua = c('', `
@@ -893,7 +966,7 @@ P.admin = {
     ];
   },
 
-  // Tahap 3: Pengumuman dilengkapi Kontrol Status Pembukaan JAD & Serdos
+  // Tahap 3 & Tahap 5: Pengumuman Pembukaan + Pengumuman Hasil Pengurusan
   batas: () => {
     ensureTahap13();
     return ['Diatur oleh admin BAAD', 'Pengumuman', `
@@ -908,7 +981,36 @@ P.admin = {
         </div>
         <p class="note" style="margin:8px 0 0">Pengumuman pengurusan berkas hanya akan tampil di beranda dosen yang sudah masuk <b>Daftar Eligibilitas</b> pada kategori yang dibuka.</p>
       `)}
+
       <div class="grid">
+        ${c('Tahap 5: Tetapkan & Umumkan Hasil Pengurusan', `
+          <label>Pilih Dosen</label>
+          <select id="hs-dos">
+            ${D.dos.map(d => `<option value="${d.id}">${d.n} (${d.id})</option>`).join('')}
+          </select>
+          <label>Kategori</label>
+          <select id="hs-jenis">
+            <option value="JAD">Kenaikan JAD</option>
+            <option value="Serdos">Sertifikasi Dosen (Serdos)</option>
+          </select>
+          ${fi('Hasil Pengurusan', 'hs-txt', 'Contoh: Naik Lektor / Lulus Serdos 2026')}
+          ${fi('Keterangan / No. SK (Opsional)', 'hs-ket', 'Contoh: SK No. 123/LLDIKTI/2026')}
+          <button type="button" class="btn" style="margin-top:12px" onclick="tambahHasil()">Umumkan Hasil ke Dosen</button>
+        `)}
+
+        ${c('Daftar Dosen Naik JAD / Lulus Serdos', `
+          ${D.hasil.length
+            ? D.hasil.map(h => li(
+                'g',
+                `${dn(h.d)} — ${h.hasil}`,
+                `[${h.jenis}] ${h.tg}${h.ket ? ' · ' + h.ket : ''}`,
+                `<button type="button" class="btn w d" style="min-height:30px;padding:0 10px;font-size:12px" onclick="hapusHasil(${h.id})">Hapus</button>`
+              )).join('')
+            : '<p class="note" style="margin:0">Belum ada hasil pengurusan yang diumumkan.</p>'}
+        `)}
+      </div>
+
+      <div class="grid" style="margin-top:16px">
         ${c('Buat & Kirim Pengumuman', `
           <label>Tujuan Penerima</label>
           <select id="pg-tujuan">
