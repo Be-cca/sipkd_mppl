@@ -1,4 +1,4 @@
-/* dosen.js: layar Dosen (Tahap 1-3: Profil Diri Lengkap, Filter Pengumuman Eligible, Aturan JAD -> Serdos, Kuota Serdos, Notifikasi Terpisah) */
+/* dosen.js: layar Dosen (Tahap 1-5: Profil Diri Lengkap, Filter Pengumuman Eligible, & Pengumuman Hasil Naik JAD / Lulus Serdos) */
 const khususSerdos = (id, t) =>
   getSyaratDosen(id, 's').some(x => x.j === t) &&
   !getSyaratDosen(id, 'j').some(x => x.j === t);
@@ -43,6 +43,20 @@ const renderPengumumanEligible = m => {
   }
 
   return list.join('');
+};
+
+// Tahap 5: Daftar Dosen yang Naik JAD / Dapat Serdos (tampil di Beranda Dosen)
+const renderPengumumanHasil = () => {
+  ensureTahap13();
+  if (!D.hasil || !D.hasil.length) return '';
+  return c('Pengumuman Hasil Pengurusan (Naik JAD / Lulus Serdos)', `
+    ${D.hasil.map(h => li(
+      'g',
+      `${dn(h.d)} — ${h.hasil}`,
+      `[${h.jenis}] ${h.tg}${h.ket ? ' · ' + h.ket : ''}`,
+      bd(h.jenis, h.jenis === 'Serdos' ? 'g' : '')
+    )).join('')}
+  `);
 };
 
 const bukaUnggahSyarat = jenisBerkas => {
@@ -274,7 +288,7 @@ const panduanSopHtml = (kat, eligible) => {
 
 P.dosen = {
   beranda: () => {
-    const m = me(), i = m.id, eligible = isDosenEligible(m);
+    const m = me(), i = m.id;
     const kel = cekPelengkapanDosen(i);
     const fkNama = m.fk || (typeof fakOf === 'function' ? fakOf(m.pr) : '') || '-';
 
@@ -311,6 +325,7 @@ P.dosen = {
     return ['Selamat datang · ' + fkNama + ' · ' + (m.pr || '-'), m.n, `
       <div class="grid">
         ${renderPengumumanEligible(m)}
+        ${renderPengumumanHasil()}
         ${infoKuotaSerdos()}
         ${c('Kelengkapan Persyaratan Serdos dan JAD', `
           <div style="display:flex;gap:22px;align-items:center">
