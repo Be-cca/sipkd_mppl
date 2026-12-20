@@ -1,4 +1,4 @@
-/* admin.js: layar Admin BAAD (Tahap 1-5: Daftar Eligibilitas, Toggle Pengumuman, Daftar Dosen yang Sudah Memasukkan Berkas, & Pengumuman Hasil Naik JAD / Lulus Serdos) */
+/* admin.js: layar Admin BAAD (Daftar Eligibilitas, Toggle Pengumuman, Daftar Dosen yang Sudah Memasukkan Berkas, & Pengumuman Hasil Naik JAD / Lulus Serdos) */
 const act = (id, ok, katOverride) => {
   const b = D.ber.find(x => x.id == id);
   const ct = $('#ct').value.trim();
@@ -20,7 +20,7 @@ const act = (id, ok, katOverride) => {
   toast(ok ? 'Berkas disetujui' : 'Status berkas diubah menjadi Perbaikan');
 };
 
-// Tahap 2: Toggle Eligibilitas Terpisah (JAD / Serdos)
+// Toggle Eligibilitas Terpisah (JAD / Serdos)
 const setEligDosen = (id, jenis, val) => {
   const d = D.dos.find(x => String(x.id) === String(id));
   if (!d) return;
@@ -68,7 +68,7 @@ const setElig = (id, statusElig) => {
   toast(statusElig ? 'Dosen ditetapkan Eligible!' : 'Status diubah menjadi Belum Eligible');
 };
 
-// Tahap 3: Toggle Buka / Tutup Pengumuman JAD & Serdos
+// Toggle Buka / Tutup Pengumuman JAD & Serdos
 const togBuka = k => {
   ensureTahap13();
   D.cfg.buka[k] = !D.cfg.buka[k];
@@ -79,7 +79,7 @@ const togBuka = k => {
   draw(true);
 };
 
-// Tahap 5: Tetapkan & Umumkan Hasil Pengurusan (Naik JAD / Lulus Serdos)
+// Tetapkan & Umumkan Hasil Pengurusan (Naik JAD / Lulus Serdos)
 const tambahHasil = () => {
   ensureTahap13();
   const dId   = $('#hs-dos').value;
@@ -290,27 +290,20 @@ const simpanWrBaru = () => {
   toast('Akun Wakil Rektor 1 (WR 1) berhasil diganti!');
 };
 
+// Kirim pengumuman hanya untuk Semua Dosen
 const kirimPengumuman = () => {
-  const tujuan = $('#pg-tujuan').value;
-  const kat    = $('#pg-kat').value;
-  const judul  = $('#pg-judul').value.trim();
-  const isi    = $('#pg-isi').value.trim();
+  const kat   = $('#pg-kat').value;
+  const judul = $('#pg-judul').value.trim();
+  const isi   = $('#pg-isi').value.trim();
 
   if (!judul || !isi) return toast('Judul dan isi pengumuman wajib diisi');
 
-  if (tujuan === 'ALL') {
-    D.dos.forEach(d => {
-      if (kat === 'Umum') N(d.id, 'y', judul, isi, 'Umum');
-      else NJ(d.id, 'y', kat, judul, isi);
-    });
-    L('y', 'Admin mengirim pengumuman ke semua dosen', judul);
-    toast('Pengumuman dikirim ke semua dosen (' + D.dos.length + ')');
-  } else {
-    if (kat === 'Umum') N(tujuan, 'y', judul, isi, 'Umum');
-    else NJ(tujuan, 'y', kat, judul, isi);
-    L('y', 'Admin mengirim pengumuman ke ' + dn(tujuan), judul);
-    toast('Pengumuman dikirim ke ' + dn(tujuan));
-  }
+  D.dos.forEach(d => {
+    if (kat === 'Umum') N(d.id, 'y', judul, isi, 'Umum');
+    else NJ(d.id, 'y', kat, judul, isi);
+  });
+  L('y', 'Admin mengirim pengumuman ke semua dosen', judul);
+  toast('Pengumuman dikirim ke semua dosen (' + D.dos.length + ')');
 
   $('#pg-judul').value = '';
   $('#pg-isi').value = '';
@@ -338,31 +331,6 @@ const umumkanPeriodeMulai = () => {
   save();
   draw(true);
   toast('Pengumuman dikirim hanya ke dosen yang Eligible!');
-};
-
-const umumkanDosenEligible = () => {
-  const targetId = $('#pg-tujuan').value;
-  if (targetId === 'ALL') {
-    return toast('Pilih nama dosen tertentu terlebih dahulu pada kolom Tujuan Penerima');
-  }
-  const d = D.dos.find(x => String(x.id) === String(targetId));
-  if (!d) return toast('Dosen tidak ditemukan');
-
-  d.elig = true;
-  d.eligJ = true;
-  d.eligS = true;
-
-  NJ(
-    d.id,
-    'g',
-    'JAD',
-    'Status Eligible Aktif — Bisa Mengurus Berkas',
-    'Selamat! Anda dinyatakan Eligible dan sudah dapat mengurus serta mengunggah berkas Kenaikan JAD & Serdos (Tahap 2).'
-  );
-  L('g', 'Admin mengumumkan status Eligible ke ' + d.n, 'Akun diaktifkan ke Tahap 2');
-  save();
-  draw(true);
-  toast('Status Eligible & pengumuman dikirim ke ' + d.n);
 };
 
 const modalBukaSerdos = () => modal(`
@@ -726,7 +694,7 @@ const renderPreview = (v, katOverride) => {
   '</div>';
 };
 
-// Tahap 4: Rekap Daftar Dosen yang Sudah Memasukkan Berkas per kategori
+// Rekap Daftar Dosen yang Sudah Memasukkan Berkas per kategori
 const renderDaftarPengumpul = (kat, semuaKategori) => {
   const dosenIds = [...new Set(semuaKategori.map(b => b.d))];
   if (!dosenIds.length) {
@@ -750,7 +718,7 @@ const renderDaftarPengumpul = (kat, semuaKategori) => {
   return c(`Daftar Dosen yang Sudah Memasukkan Berkas ${kat} (${dosenIds.length} Dosen)`, rows);
 };
 
-// Halaman Verifikasi Terpisah + Tab Daftar Dosen Pengumpul (Tahap 4)
+// Halaman Verifikasi Terpisah + Tab Daftar Dosen Pengumpul
 const renderVerifKategori = kat => {
   const k = S.vt || 'm';
   const semuaKategori = D.ber.filter(b => isBerkasKategori(b, kat));
@@ -966,7 +934,7 @@ P.admin = {
     ];
   },
 
-  // Tahap 3 & Tahap 5: Pengumuman Pembukaan + Pengumuman Hasil Pengurusan
+  // Halaman Pengumuman yang sudah dirapikan
   batas: () => {
     ensureTahap13();
     return ['Diatur oleh admin BAAD', 'Pengumuman', `
@@ -982,8 +950,8 @@ P.admin = {
         <p class="note" style="margin:8px 0 0">Pengumuman pengurusan berkas hanya akan tampil di beranda dosen yang sudah masuk <b>Daftar Eligibilitas</b> pada kategori yang dibuka.</p>
       `)}
 
-      <div class="grid">
-        ${c('Tahap 5: Tetapkan & Umumkan Hasil Pengurusan', `
+      <div class="grid" style="margin-top:16px">
+        ${c('Tetapkan & Umumkan Hasil Pengurusan', `
           <label>Pilih Dosen</label>
           <select id="hs-dos">
             ${D.dos.map(d => `<option value="${d.id}">${d.n} (${d.id})</option>`).join('')}
@@ -1013,10 +981,7 @@ P.admin = {
       <div class="grid" style="margin-top:16px">
         ${c('Buat & Kirim Pengumuman', `
           <label>Tujuan Penerima</label>
-          <select id="pg-tujuan">
-            <option value="ALL">Semua Dosen (${D.dos.length} Dosen)</option>
-            ${D.dos.map(d => `<option value="${d.id}">${d.n} (${d.id}) · JAD:${isElig(d,'j')?'Eligible':'Belum'} · Serdos:${isElig(d,'s')?'Eligible':'Belum'}</option>`).join('')}
-          </select>
+          <input type="text" value="Semua Dosen (${D.dos.length} Dosen)" readonly style="opacity:0.8">
 
           <label>Kategori Pengumuman</label>
           <select id="pg-kat">
@@ -1031,14 +996,7 @@ P.admin = {
 
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
             <button type="button" class="btn" onclick="kirimPengumuman()">Kirim Pengumuman</button>
-          </div>
-
-          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--b)">
-            <small class="note" style="display:block;margin:0 0 8px"><b>Tombol Pengumuman Cepat:</b></small>
-            <div style="display:flex;flex-wrap:wrap;gap:8px">
-              <button type="button" class="btn w" onclick="umumkanPeriodeMulai()">Umumkan Periode Mulai (Hanya Eligible)</button>
-              <button type="button" class="btn w" onclick="umumkanDosenEligible()">Umumkan Sudah Eligible (Dosen Terpilih)</button>
-            </div>
+            <button type="button" class="btn w" onclick="umumkanPeriodeMulai()">Umumkan Periode Mulai (Hanya Eligible)</button>
           </div>
         `)}
 
@@ -1050,7 +1008,7 @@ P.admin = {
           ${fi('Batas unggah dokumen Serdos', 'ds', '', 'date', D.dl.s)}
 
           <button type="button" class="btn" style="margin-top:14px" onclick="sd()">Simpan Batas Waktu</button>
-          <p class="note">Setelah batas waktu, dosen tidak dapat mengunggah berkas. Perpanjangan hanya oleh admin.</p>
+          <p class="note" style="margin-top:8px">Setelah batas waktu, dosen tidak dapat mengunggah berkas. Perpanjangan hanya oleh admin.</p>
         `)}
       </div>
     `];
