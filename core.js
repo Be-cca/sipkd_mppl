@@ -1,4 +1,4 @@
-/* core.js: sesi login persisten, konfigurasi dinamis Admin & WR 1, logo WhatsApp SVG, pemisahan Syarat Eligible (Tahap 1) & Syarat Pengurusan (Tahap 2), Notifikasi Terpisah & Aturan JAD -> Serdos */
+/* core.js: sesi login persisten, konfigurasi dinamis Admin & WR 1, logo WhatsApp SVG, Tahap 1-3 (Eligibilitas JAD/Serdos terpisah & filter pengumuman), Notifikasi Terpisah */
 
 const LOGO = document.querySelector('img').src;
 const $ = s => document.querySelector(s);
@@ -42,6 +42,32 @@ const ensureCfg = () => {
   }
 };
 
+// --- HELPER TAHAP 1-3: ELIGIBILITAS TERPISAH & STATUS PENGUMUMAN ---
+const ensureTahap13 = () => {
+  if (typeof D === 'undefined') return;
+  if (!D.cfg) D.cfg = {};
+  if (!D.cfg.buka) {
+    D.cfg.buka = { j: true, s: true };
+  }
+  if (Array.isArray(D.dos)) {
+    D.dos.forEach(d => {
+      const defElig = typeof d.elig === 'boolean' ? d.elig : d.jab !== 'Tenaga Pengajar';
+      if (typeof d.eligJ !== 'boolean') d.eligJ = defElig;
+      if (typeof d.eligS !== 'boolean') d.eligS = defElig;
+      if (typeof d.kum === 'undefined') d.kum = 0;
+      if (typeof d.noSk === 'undefined') d.noSk = '';
+      if (typeof d.profilLengkap === 'undefined') d.profilLengkap = false;
+    });
+  }
+};
+
+const isElig = (d, k) => {
+  if (!d) return false;
+  if (k === 'j') return typeof d.eligJ === 'boolean' ? d.eligJ : (d.elig !== false);
+  if (k === 's') return typeof d.eligS === 'boolean' ? d.eligS : (d.elig !== false);
+  return false;
+};
+
 // Format nomor WA menjadi tautan https://wa.me/62...
 const formatWaLink = num => {
   let clean = String(num || '').replace(/\D/g, '');
@@ -49,7 +75,7 @@ const formatWaLink = num => {
   return 'https://wa.me/' + clean;
 };
 
-// Logo WhatsApp SVG (anti gambar rusak, langsung tampil di semua browser/hosting)
+// Logo WhatsApp SVG (anti gambar rusak)
 const WA_ICON = `<svg width="16" height="16" viewBox="0 0 32 32" style="vertical-align:-3px;margin-right:5px;flex-shrink:0;display:inline-block" aria-hidden="true"><path fill="#25D366" d="M16 3C8.82 3 3 8.82 3 16c0 2.31.6 4.55 1.75 6.53L3 29l6.68-1.73A12.94 12.94 0 0 0 16 29c7.18 0 13-5.82 13-13S23.18 3 16 3z"/><path fill="#FFFFFF" d="M22.25 19.35c-.3-.15-1.78-.88-2.05-.98-.28-.1-.48-.15-.68.15-.2.3-.78.98-.95 1.18-.18.2-.35.22-.65.07-.3-.15-1.27-.47-2.42-1.49-.9-.8-1.5-1.79-1.68-2.09-.18-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.68-1.63-.93-2.23-.24-.58-.49-.5-.68-.51h-.58c-.2 0-.52.08-.8.37-.27.3-1.05 1.02-1.05 2.5s1.07 2.9 1.22 3.1c.15.2 2.11 3.22 5.12 4.52.71.31 1.27.49 1.7.63.72.23 1.37.2 1.88.12.57-.09 1.78-.73 2.03-1.43.25-.7.25-1.3.18-1.43-.08-.13-.28-.2-.58-.35z"/></svg>`;
 
 // --- TAHAP 1: Syarat Eligible (Untuk Dosen Belum Eligible) ---
@@ -89,15 +115,13 @@ const SYARAT_PENGURUSAN = {
   ]
 };
 
-// Helper mengambil daftar syarat sesuai status eligibilitas dosen
 const getSyaratDosen = (id, k) => {
   const d = (typeof D !== 'undefined' && Array.isArray(D.dos)) ? D.dos.find(x => String(x.id) === String(id)) : null;
-  const elig = d ? (typeof d.elig === 'boolean' ? d.elig : d.jab !== 'Tenaga Pengajar') : true;
+  const elig = d ? isElig(d, k) : true;
   if (!elig) return SYARAT_ELIGIBLE[k] || [];
   return (D.sy && D.sy[k] && D.sy[k].length) ? D.sy[k] : (SYARAT_PENGURUSAN[k] || []);
 };
 
-// Pastikan 2 Akun Dosen Demo & Daftar Syarat Tersedia
 const ensureDemoDosen = () => {
   if (typeof D === 'undefined' || !Array.isArray(D.dos)) return;
   if (typeof migrasiDosen === 'function') migrasiDosen();
@@ -123,7 +147,12 @@ const ensureDemoDosen = () => {
       gol: 'III/c',
       tmt: '2022-03-01',
       hp: '081234567890',
-      elig: true
+      elig: true,
+      eligJ: true,
+      eligS: true,
+      kum: 200,
+      noSk: '',
+      profilLengkap: true
     });
   }
 
@@ -145,9 +174,16 @@ const ensureDemoDosen = () => {
       gol: 'III/a',
       tmt: '2024-09-01',
       hp: '081298765432',
-      elig: false
+      elig: false,
+      eligJ: false,
+      eligS: false,
+      kum: 0,
+      noSk: '',
+      profilLengkap: false
     });
   }
+
+  ensureTahap13();
 };
 
 // Ikon SVG
@@ -257,7 +293,6 @@ const bye = () => modal(`
   </div>
 `);
 
-// Kartu kontak Admin BAAD dinamis (mendukung ${contact} langsung maupun getContactHtml())
 const getContactHtml = () => {
   ensureCfg();
   const adm = D.cfg.admin;
@@ -294,7 +329,6 @@ const resetD = () => {
 
 const L = (k, t, s) => { D.lg = [[k, t, s + ' · ' + now()], ...D.lg].slice(0, 30); };
 
-// Notifikasi terpisah per jenis ('Serdos' | 'JAD' | 'Umum')
 const N = (id, k, t, s, jenis = 'Umum') => {
   D.nt[id] = [[k, t, s + ' · ' + now(), jenis], ...(D.nt[id] || [])];
 };
@@ -320,7 +354,7 @@ const el = (id, k) => {
 };
 const es = (id, k) => {
   const d = D.dos.find(x => x.id == id);
-  if (d && d.elig === false) {
+  if (d && !isElig(d, k)) {
     return el(id, k) ? 'Siap Periode Berikutnya' : (pr(id, k) > 0 ? 'Melengkapi Syarat Eligible' : 'Belum Eligible');
   }
   return el(id, k) ? 'Lengkap' : pr(id, k) ? 'Proses' : 'Belum';
@@ -330,9 +364,9 @@ const pct = id => {
   return Math.round((pr(id, 's') + pr(id, 'j')) / tot * 100);
 };
 
-// Helper global aturan JAD dulu baru Serdos & kuota Serdos
 const isDosenEligible = m => {
   if (!m) return false;
+  if (typeof m.eligJ === 'boolean' || typeof m.eligS === 'boolean') return !!(m.eligJ || m.eligS);
   if (typeof m.elig === 'boolean') return m.elig;
   return m.jab !== 'Tenaga Pengajar';
 };
@@ -374,8 +408,8 @@ const cekPelengkapanDosen = id => {
 };
 
 const jadSelesai = m => cekPelengkapanDosen(m.id).jVerifLengkap;
-const serdosTerbuka = m => isDosenEligible(m) && jadSelesai(m);
-const terisiSerdos = () => D.dos.filter(d => isDosenEligible(d) && cekPelengkapanDosen(d.id).sVerifLengkap).length;
+const serdosTerbuka = m => isElig(m, 's') && jadSelesai(m);
+const terisiSerdos = () => D.dos.filter(d => isElig(d, 's') && cekPelengkapanDosen(d.id).sVerifLengkap).length;
 const jenisBerkas = b => {
   const s = getSyaratDosen(b.d, 's').some(x => x.j === b.t);
   const j = getSyaratDosen(b.d, 'j').some(x => x.j === b.t);
@@ -417,41 +451,23 @@ const lgin = e => {
   const p = $('#p').value;
   if (!u || !p) return toast('Isi NIDN/NUPTK dan kata sandi');
 
-  // Login Admin BAAD (mendukung ID & sandi baru dari menu Akun Saya)
   if (u.toLowerCase() === D.cfg.admin.id.toLowerCase() || u.toLowerCase() === 'admin.baad') {
     if (p !== D.cfg.admin.pw) return toast('Kata sandi Admin salah');
-    S.role = 'admin';
-    S.me = null;
-    S.pg = null;
-    saveS();
-    draw();
-    return;
+    S.role = 'admin'; S.me = null; S.pg = null; saveS(); draw(); return;
   }
 
-  // Login WR 1 (mendukung ID & sandi baru dari menu Akun Saya)
   if (u.toLowerCase() === D.cfg.wr.id.toLowerCase() || u.toLowerCase() === 'wr1.unika') {
     if (p !== D.cfg.wr.pw) return toast('Kata sandi WR 1 salah');
-    S.role = 'wr';
-    S.me = null;
-    S.pg = null;
-    saveS();
-    draw();
-    return;
+    S.role = 'wr'; S.me = null; S.pg = null; saveS(); draw(); return;
   }
 
-  // Login Dosen
   const d = D.dos.find(x => String(x.id).toLowerCase() === u.toLowerCase());
   if (d) {
     const sandiDosen = d.pw || d.p || 'demo1234';
     if (p !== sandiDosen && p !== String(d.id)) {
       return toast('Kata sandi dosen salah');
     }
-    S.role = 'dosen';
-    S.me = d.id;
-    S.pg = null;
-    saveS();
-    draw();
-    return;
+    S.role = 'dosen'; S.me = d.id; S.pg = null; saveS(); draw(); return;
   }
 
   toast('NIDN / NUPTK tidak terdaftar');
@@ -459,8 +475,8 @@ const lgin = e => {
 
 const stt = () => st([
   ['Total Dosen', D.dos.length],
-  ['Dosen Eligible', D.dos.filter(d => d.elig !== false).length],
-  ['Belum Eligible', D.dos.filter(d => d.elig === false).length],
+  ['Eligible JAD', D.dos.filter(d => isElig(d, 'j')).length],
+  ['Eligible Serdos', D.dos.filter(d => isElig(d, 's')).length],
   ['Berkas Menunggu', D.ber.filter(b => b.s == 'Menunggu').length]
 ]);
 
@@ -496,6 +512,7 @@ const P = {};
 function draw(keepScroll = false) {
   ensureDemoDosen();
   ensureCfg();
+  ensureTahap13();
   const r = S.role;
   $('#lg').style.display = r ? 'none' : 'grid';
   $('#app').style.display = r ? 'grid' : 'none';
