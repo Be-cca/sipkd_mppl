@@ -1,4 +1,4 @@
-/* dosen.js: layar Dosen (Aturan JAD Selesai Dulu Baru Serdos, Kuota Serdos, Header Fakultas/Prodi, Notifikasi Terpisah, & Status Perbaikan) */
+/* dosen.js: layar Dosen (Tahap 1-3: Profil Diri Lengkap, Filter Pengumuman Eligible, Aturan JAD -> Serdos, Kuota Serdos, Notifikasi Terpisah) */
 const khususSerdos = (id, t) =>
   getSyaratDosen(id, 's').some(x => x.j === t) &&
   !getSyaratDosen(id, 'j').some(x => x.j === t);
@@ -15,6 +15,34 @@ const infoKuotaSerdos = () => {
     'Pengumuman Serdos ' + bd(sisa + ' kuota tersisa', sisa ? 'g' : 'r'),
     `<p class="note" style="margin:0">Serdos dibuka dengan kuota <b>${s.kuota}</b> dosen. Terisi ${ti}, sisa <b>${sisa}</b>. Batas ${fmt(D.dl.s)}.</p>`
   );
+};
+
+// Tahap 3: Pengumuman Pengurusan Berkas hanya tampil jika dibuka & dosen Eligible
+const renderPengumumanEligible = m => {
+  ensureTahap13();
+  const list = [];
+
+  if (D.cfg.buka.j && isElig(m, 'j')) {
+    list.push(c('Pengumuman Pengurusan JAD ' + bd('Eligible · Dibuka', 'g'), `
+      <p style="margin:0 0 10px"><b>Selamat!</b> Anda masuk dalam <b>Daftar Eligibilitas JAD</b>. Periode pengurusan berkas Kenaikan JAD sedang dibuka hingga <b>${fmt(D.dl.j)}</b> ${dlb('j')}.</p>
+      <button type="button" class="btn" onclick="S.pg='syarat';draw()">Unggah Berkas JAD</button>
+    `));
+  }
+
+  if (D.cfg.buka.s && isElig(m, 's')) {
+    list.push(c('Pengumuman Pengurusan Serdos ' + bd('Eligible · Dibuka', 'g'), `
+      <p style="margin:0 0 10px"><b>Selamat!</b> Anda masuk dalam <b>Daftar Eligibilitas Serdos</b>. Periode pengurusan berkas Serdos sedang dibuka hingga <b>${fmt(D.dl.s)}</b> ${dlb('s')}.</p>
+      <button type="button" class="btn" onclick="S.pg='syarat';draw()">Unggah Berkas Serdos</button>
+    `));
+  }
+
+  if (!list.length) {
+    return c('Pengumuman Pengurusan Berkas', `
+      <p class="note" style="margin:0">Saat ini belum ada pengumuman pengurusan berkas yang terbuka untuk akun Anda. Pastikan Anda sudah melengkapi <b>Profil</b> dan menunggu hasil pengecekan eligibilitas dari Admin BAAD.</p>
+    `);
+  }
+
+  return list.join('');
 };
 
 const bukaUnggahSyarat = jenisBerkas => {
@@ -36,7 +64,6 @@ const upl = () => {
     return toast('Batas unggah periode berjalan sudah lewat. Hubungi admin.');
   if (!f) return toast('Pilih berkas terlebih dahulu');
 
-  // Aturan JAD dulu baru Serdos & cek kuota Serdos
   if (khususSerdos(m.id, t) && !serdosTerbuka(m))
     return toast('Selesaikan & verifikasi berkas JAD terlebih dahulu sebelum mengurus Serdos');
   if (khususSerdos(m.id, t) && D.srd && (!D.srd.buka || terisiSerdos() >= D.srd.kuota) && !cekPelengkapanDosen(m.id).sVerifLengkap)
@@ -76,10 +103,25 @@ const pj = () => {
   toast('Pengajuan dikirim ke admin');
 };
 
-const sp = () => {
-  me().hp = $('#hp').value;
+// Tahap 1: Simpan Profil Diri Dosen
+const simpanProfilDosen = () => {
+  const m = me();
+  m.n     = $('#pr-n').value.trim() || m.n;
+  m.fk    = $('#pr-fk').value;
+  m.pr    = $('#pr-pr').value;
+  m.jab   = $('#pr-jab').value;
+  m.gol   = $('#pr-gol').value;
+  m.tmt   = $('#pr-tmt').value;
+  m.kum   = Number($('#pr-kum').value) || 0;
+  m.noSk  = $('#pr-sk').value.trim();
+  m.hp    = $('#pr-hp').value.trim();
+  m.profilLengkap = true;
+  m.cekEligStatus = 'Menunggu Cek Admin';
+
+  L('y', 'Profil diperbarui dosen', `${m.n} (${m.id}) mengisi/memperbarui profil diri`);
   save();
-  toast('Perubahan disimpan');
+  toast('Profil disimpan. Menunggu cek eligibilitas Admin.');
+  draw();
 };
 
 const togBerkasCard = (kat, status) => {
@@ -108,7 +150,6 @@ const infoKategoriBerkas = (jenis, idDosen) => {
   };
 };
 
-// --- Modal Detail Berkas ---
 const detailBerkas = id => {
   const b = D.ber.find(x => x.id == id);
   if (!b) return;
@@ -248,64 +289,28 @@ P.dosen = {
     const pS = Math.min(100, Math.round((kel.verifS / kel.totalS) * 100));
     const pJ = Math.min(100, Math.round((kel.verifJ / kel.totalJ) * 100));
 
-    const bannerStatus = !eligible ? (
-      kel.semuaVerif ? `
-        ${c('Status Tahap 1 (Syarat Eligible) ' + bd('Syarat Eligible Lengkap · Menunggu Periode Berikutnya', 'g'), `
-          <div style="background:var(--gs);border:1.5px solid var(--g);border-radius:10px;padding:12px 14px;margin-bottom:10px">
-            <b style="color:var(--g);display:block;margin-bottom:4px">Seluruh Berkas Syarat Eligible Telah Terverifikasi!</b>
-            <p style="margin:0;font-size:13px;line-height:1.5">
-              Anda telah memenuhi seluruh syarat kelayakan awal <b>Serdos</b> (${kel.verifS}/${kel.totalS}) dan <b>Kenaikan JAD</b> (${kel.verifJ}/${kel.totalJ}). Silakan <b>menunggu pembukaan periode Serdos dan JAD berikutnya</b> agar akun Anda diaktifkan ke tahap pengurusan berkas.
-            </p>
-          </div>
-          <button type="button" class="btn w" onclick="S.pg='syarat';draw()">Lihat Rincian Syarat Eligible</button>`)}
-      ` : kel.semuaTerunggah ? `
-        ${c('Status Tahap 1 (Syarat Eligible) ' + bd('Menunggu Verifikasi Admin BAAD', ''), `
-          <div style="background:var(--ys);border:1.5px solid var(--b);border-radius:10px;padding:12px 14px;margin-bottom:10px">
-            <b style="display:block;margin-bottom:4px">Seluruh Berkas Syarat Eligible Sudah Diunggah</b>
-            <p style="margin:0;font-size:13px;line-height:1.5">
-              Anda telah mengunggah seluruh dokumen syarat kelayakan awal Serdos (${kel.terunggahS}/${kel.totalS}) dan JAD (${kel.terunggahJ}/${kel.totalJ}). Setelah diverifikasi Admin BAAD, Anda siap masuk daftar tunggu <b>periode Serdos dan JAD berikutnya</b>.
-            </p>
-          </div>
-          <button type="button" class="btn w" onclick="S.pg='berkas';draw()">Pantau Status Berkas</button>`)}
-      ` : `
-        ${c('Status Eligibilitas ' + bd('Belum Eligible · Lengkapi Syarat Tahap 1', 'r'), `
-          <div style="background:var(--rs);border:1px solid var(--r);border-radius:10px;padding:12px 14px;margin-bottom:10px">
-            <b style="color:var(--r);display:block;margin-bottom:4px">Tahap 1: Penuhi Syarat Eligible Terlebih Dahulu</b>
-            <p style="margin:0;font-size:13px;line-height:1.5">
-              Akun Anda berstatus <b>Belum Eligible</b>. Silakan unggah berkas <b>Syarat Eligible</b> terlebih dahulu agar dapat lanjut ke tahap pengurusan <b>Serdos dan Kenaikan JAD</b> pada periode berikutnya.
-            </p>
-          </div>
-          <div style="display:flex;flex-wrap:wrap;gap:8px">
-            <button type="button" class="btn" onclick="S.pg='syarat';draw()">Lengkapi Syarat Eligible</button>
-            <button type="button" class="btn w" onclick="S.pg='berkas';draw()">Unggah Berkas</button>
-          </div>`)}
-      `
-    ) : `
-      ${c('Batas Pengumpulan ' + dlb('s'), `
-        <p class="note" style="margin:0">Status: <b>Sudah Eligible (Tahap Pengurusan Serdos &amp; JAD)</b> · Batas Serdos ${fmt(D.dl.s)} · JAD ${fmt(D.dl.j)}</p>`)}
-    `;
-
-    const badgeSerdos = eligible && !jadSelesai(m)
+    const badgeSerdos = isElig(m, 's') && !jadSelesai(m)
       ? bd('Terkunci · Selesaikan JAD dulu', 'r')
-      : eligible
+      : isElig(m, 's')
         ? (kel.sVerifLengkap ? bd('Pengurusan Lengkap', 'g') : bd('Eligible · Lengkapi Pengurusan (' + kel.verifS + '/' + kel.totalS + ')', 'g'))
         : (kel.sVerifLengkap ? bd('Syarat Eligible Lengkap · Tunggu Periode', 'g') : bd('Belum Eligible (' + kel.verifS + '/' + kel.totalS + ')', 'r'));
 
-    const badgeJad = eligible
+    const badgeJad = isElig(m, 'j')
       ? (kel.jVerifLengkap ? bd('Pengurusan Lengkap', 'g') : bd('Eligible · Lengkapi Pengurusan (' + kel.verifJ + '/' + kel.totalJ + ')', 'g'))
       : (kel.jVerifLengkap ? bd('Syarat Eligible Lengkap · Tunggu Periode', 'g') : bd('Belum Eligible (' + kel.verifJ + '/' + kel.totalJ + ')', 'r'));
 
-    const ketProgress = eligible ? 'berkas pengurusan terpenuhi' : 'syarat eligible terpenuhi';
+    const ketProgressS = isElig(m, 's') ? 'berkas pengurusan terpenuhi' : 'syarat eligible terpenuhi';
+    const ketProgressJ = isElig(m, 'j') ? 'berkas pengurusan terpenuhi' : 'syarat eligible terpenuhi';
 
-    const isiKartuSerdos = eligible && !jadSelesai(m)
+    const isiKartuSerdos = isElig(m, 's') && !jadSelesai(m)
       ? `<p class="note" style="margin:0;color:var(--r)">Selesaikan dan verifikasi berkas <b>Kenaikan JAD</b> terlebih dahulu (${kel.verifJ}/${kel.totalJ}). Setelah JAD terverifikasi lengkap, pengurusan Serdos terbuka otomatis.</p>`
-      : `<p class="note" style="margin:0">${kel.verifS} dari ${kel.totalS} ${ketProgress}</p>
+      : `<p class="note" style="margin:0">${kel.verifS} dari ${kel.totalS} ${ketProgressS}</p>
          ${bar(pS)}
          ${renderStatusBerkasKategori('s', kel.berkasSerdos)}`;
 
     return ['Selamat datang · ' + fkNama + ' · ' + (m.pr || '-'), m.n, `
       <div class="grid">
-        ${bannerStatus}
+        ${renderPengumumanEligible(m)}
         ${infoKuotaSerdos()}
         ${c('Kelengkapan Persyaratan Serdos dan JAD', `
           <div style="display:flex;gap:22px;align-items:center">
@@ -320,7 +325,7 @@ P.dosen = {
           </div>`)}
         ${c('Sertifikasi Dosen (Serdos 2026) ' + badgeSerdos, isiKartuSerdos)}
         ${c('Kenaikan Jabatan Akademik (JAD 2026) ' + badgeJad, `
-          <p class="note" style="margin:0">${m.jab} (Gol. ${m.gol || '-'}) · ${kel.verifJ} dari ${kel.totalJ} ${ketProgress}</p>
+          <p class="note" style="margin:0">${m.jab} (Gol. ${m.gol || '-'}) · ${kel.verifJ} dari ${kel.totalJ} ${ketProgressJ}</p>
           ${bar(pJ, '#C2570C')}
           ${renderStatusBerkasKategori('j', kel.berkasJad)}`)}
         ${contact}
@@ -328,12 +333,13 @@ P.dosen = {
   },
 
   syarat: () => {
-    const m = me(), k = S.tab.sy || 's', i = m.id, eligible = isDosenEligible(m);
+    const m = me(), k = S.tab.sy || 'j', i = m.id;
+    const eligibleKat = isElig(m, k);
     const kel = cekPelengkapanDosen(i);
     const listSyarat = k === 's' ? kel.sySList : kel.syJList;
     const jmlTerpenuhi = k === 's' ? kel.verifS : kel.verifJ;
     const totalItem = listSyarat.length;
-    const serdosLocked = eligible && k === 's' && !jadSelesai(m);
+    const serdosLocked = isElig(m, 's') && k === 's' && !jadSelesai(m);
 
     const daftarSyarat = listSyarat.map(x => {
       const b = x.j ? fb(i, x.j) : null;
@@ -355,37 +361,12 @@ P.dosen = {
       return li(st, x.t, ket, aksi);
     }).join('');
 
-    const infoHeader = serdosLocked ? `
-      <div style="background:var(--rs);border:1.5px solid var(--r);border-radius:12px;padding:12px 14px;margin-bottom:12px">
-        <b style="color:var(--r);display:block;margin-bottom:3px">Pengurusan Serdos Masih Terkunci</b>
-        <small style="display:block;line-height:1.5">Anda wajib menyelesaikan dan memverifikasi seluruh berkas <b>Kenaikan JAD</b> (${kel.verifJ}/${kel.totalJ}) terlebih dahulu sebelum mengunggah persyaratan Serdos.</small>
-      </div>
-    ` : !eligible ? (
-      kel.semuaVerif ? `
-        <div style="background:var(--gs);border:1.5px solid var(--g);border-radius:12px;padding:12px 14px;margin-bottom:12px">
-          <b style="color:var(--g);display:block;margin-bottom:3px">Syarat Eligible Sudah Lengkap! Menunggu Periode Serdos &amp; JAD Berikutnya</b>
-          <small style="display:block;line-height:1.5">Seluruh berkas Syarat Eligible Serdos (${kel.verifS}/${kel.totalS}) dan Kenaikan JAD (${kel.verifJ}/${kel.totalJ}) telah terverifikasi. Anda siap lanjut ke tahap pengurusan pada periode berikutnya.</small>
-        </div>
-      ` : `
-        <div style="background:rgba(194,87,12,0.08);border:1px solid var(--b);border-radius:12px;padding:12px 14px;margin-bottom:12px">
-          <b style="display:block;margin-bottom:3px">Tahap 1: Lengkapi Syarat Eligible Awal</b>
-          <small style="display:block;line-height:1.5">Unggah berkas <b>Syarat Eligible</b> di bawah ini. Jika sudah lengkap &amp; terverifikasi, Anda dapat menunggu periode berikutnya untuk lanjut ke pengurusan Serdos dan Kenaikan JAD.</small>
-        </div>
-      `
-    ) : `
-      <div style="background:rgba(47,125,18,0.08);border:1px solid var(--b);border-radius:12px;padding:12px 14px;margin-bottom:12px">
-        <b style="color:var(--g);display:block;margin-bottom:3px">Tahap 2: Akun Sudah Eligible — Lengkapi Berkas Pengurusan Serdos &amp; JAD</b>
-        <small style="display:block;line-height:1.5">Lengkapi berkas <b>Kenaikan JAD</b> terlebih dahulu, kemudian lanjutkan ke berkas <b>Serdos</b>.</small>
-      </div>
-    `;
-
-    const labelTabS = eligible ? 'Pengurusan Serdos' : 'Syarat Eligible Serdos';
-    const labelTabJ = eligible ? 'Pengurusan Kenaikan JAD' : 'Syarat Eligible JAD';
+    const labelTabS = isElig(m, 's') ? 'Pengurusan Serdos' : 'Syarat Eligible Serdos';
+    const labelTabJ = isElig(m, 'j') ? 'Pengurusan Kenaikan JAD' : 'Syarat Eligible JAD';
 
     return [
-      eligible ? 'Tahap 2 · Pengurusan Karier' : 'Tahap 1 · Kelayakan Awal',
-      eligible ? 'Syarat Pengurusan Serdos & JAD' : 'Syarat Eligible Serdos & JAD',
-      infoHeader +
+      eligibleKat ? 'Tahap 2 · Pengurusan Karier' : 'Tahap 1 · Kelayakan Awal',
+      eligibleKat ? 'Syarat Pengurusan Serdos & JAD' : 'Syarat Eligible Serdos & JAD',
       tabs([
         ['j', labelTabJ + ' (' + kel.verifJ + '/' + kel.totalJ + ')'],
         ['s', labelTabS + ' (' + kel.verifS + '/' + kel.totalS + ')']
@@ -393,7 +374,7 @@ P.dosen = {
       c(
         (k == 's' ? labelTabS + ' ' : labelTabJ + ' ') +
         bd(jmlTerpenuhi + '/' + totalItem + ' Terverifikasi', jmlTerpenuhi === totalItem ? 'g' : ''),
-        daftarSyarat + panduanSopHtml(k, eligible)
+        daftarSyarat + panduanSopHtml(k, eligibleKat)
       ) +
       '<p class="note">Status diperbarui otomatis setelah Admin BAAD memverifikasi berkas yang Anda unggah.</p>'
     ];
@@ -423,9 +404,7 @@ P.dosen = {
     }).join('');
 
     const catatanUnggah = !eligible
-      ? (kel.semuaVerif
-          ? `<div style="background:var(--gs);border:1px solid var(--g);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12.5px"><b style="color:var(--g)">Syarat Eligible Lengkap!</b> Semua berkas tahap 1 sudah terverifikasi. Silakan <b>menunggu periode Serdos dan JAD berikutnya</b>.</div>`
-          : `<p class="note">Unggah berkas <b>Syarat Eligible</b> (Tahap 1). Setelah lengkap, Anda dapat <b>menunggu periode Serdos dan JAD berikutnya</b>.</p>`)
+      ? `<p class="note">Unggah berkas <b>Syarat Eligible</b> (Tahap 1). Setelah lengkap, Admin akan memeriksa dan menetapkan status eligibilitas Anda.</p>`
       : `<p class="note">Batas unggah pengurusan: JAD ${dlb('j')} · Serdos ${dlb('s')}${!jadSelesai(m) ? ' (Selesaikan JAD dulu sebelum unggah Serdos)' : ''}</p>`;
 
     return ['Pengelolaan', 'Berkas Saya',
@@ -497,7 +476,7 @@ P.dosen = {
         ]
       : (kel.semuaVerif
           ? [['g', 'Syarat Eligible Lengkap', 'Menunggu pembukaan periode Serdos dan JAD berikutnya', 'Umum']]
-          : [['y', 'Tahap 1: Syarat Eligible', 'Lengkapi berkas syarat eligible agar dapat lanjut ke periode Serdos & JAD berikutnya', 'Umum']]);
+          : [['y', 'Tahap 1: Syarat Eligible', 'Lengkapi profil & berkas syarat eligible untuk pengecekan Admin BAAD', 'Umum']]);
 
     const gabungan = [...infoAtas, ...rawList];
     const filtered = gabungan.filter(x => {
@@ -526,32 +505,34 @@ P.dosen = {
     ];
   },
 
+  // Tahap 1: Form Profil Diri Dosen Lengkap
   profil: () => {
-    const m = me(), eligible = isDosenEligible(m), kel = cekPelengkapanDosen(m.id);
-    const fkNama = m.fk || (typeof fakOf === 'function' ? fakOf(m.pr) : '') || '-';
-    const statusProfil = eligible
-      ? (jadSelesai(m) ? 'Eligible (JAD Selesai · Serdos Terbuka)' : 'Eligible (Tahap 2 · Selesaikan JAD dulu)')
-      : (kel.semuaVerif ? 'Syarat Eligible Lengkap · Menunggu Periode Berikutnya' : 'Belum Eligible (Tahap 1 · Melengkapi Syarat Eligible)');
+    ensureTahap13();
+    const m = me();
+    const statusElig = [];
+    if (isElig(m, 'j')) statusElig.push(bd('Eligible JAD', 'g'));
+    if (isElig(m, 's')) statusElig.push(bd('Eligible Serdos', 'g'));
+    if (!statusElig.length) statusElig.push(bd('Menunggu / Belum Eligible', 'r'));
 
-    return ['Profil', 'Data Saya', `
+    return ['Profil Dosen', 'Lengkapi Data Diri', `
       <div class="grid">
-        ${c('Dikelola Admin', [
-          ['Nama', m.n],
-          ['NIDN / NUPTK', m.id],
-          ['Fakultas', fkNama],
-          ['Program studi', m.pr],
-          ['Jabatan akademik', m.jab],
-          ['Golongan', m.gol || '-'],
-          ['TMT (Terhitung Mulai Tanggal)', m.tmt ? fmt(m.tmt) : '-'],
-          ['Status Kelayakan', statusProfil]
-        ].map(([a, b]) => `
-          <div class="li">
-            <div><small>${a}</small><b>${b}</b></div>
-            <small>Terkunci</small>
-          </div>`).join(''))}
-        ${c('Dapat Anda Perbarui',
-          fi('Nomor HP', 'hp', '08xxxxxxxxxx', 'text', m.hp) +
-          `<button class="btn" style="margin-top:14px" onclick="sp()">Simpan Perubahan</button>`)}
-      </div>`];
+        ${c('Identitas & Data Akademik', `
+          <div style="margin-bottom:12px;display:flex;flex-wrap:wrap;gap:6px">${statusElig.join(' ')}</div>
+          <label>NIDN / NUPTK (Terkunci)</label>
+          <input type="text" value="${m.id}" readonly style="opacity:0.75">
+          ${fi('Nama Lengkap & Gelar', 'pr-n', 'Dr. Nama, M.Si.', 'text', m.n)}
+          ${sl('Fakultas', 'pr-fk', Object.keys(FAK), m.fk || fakOf(m.pr))}
+          ${sl('Program Studi', 'pr-pr', PRODI, m.pr)}
+          ${sl('Jabatan Akademik Saat Ini', 'pr-jab', ['Tenaga Pengajar', 'Asisten Ahli', 'Lektor', 'Lektor Kepala', 'Guru Besar'], m.jab)}
+          ${sl('Golongan / Pangkat', 'pr-gol', GOL, m.gol || 'III/b')}
+          ${fi('TMT Jabatan Terakhir', 'pr-tmt', '', 'date', m.tmt || '')}
+          ${fi('KUM / Angka Kredit (Saat Ini)', 'pr-kum', 'Contoh: 150', 'number', m.kum || 0)}
+          ${fi('Nomor SK Jabatan Terakhir', 'pr-sk', 'Contoh: 123/SK/2023', 'text', m.noSk || '')}
+          ${fi('Nomor HP / WhatsApp', 'pr-hp', '08xxxxxxxxxx', 'text', m.hp || '')}
+          <button type="button" class="btn" style="margin-top:14px" onclick="simpanProfilDosen()">Simpan Profil &amp; Ajukan Cek Eligibilitas</button>
+        `)}
+        ${contact}
+      </div>
+    `];
   }
 };
