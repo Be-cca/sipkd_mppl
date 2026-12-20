@@ -1,4 +1,4 @@
-/* core.js: sesi login persisten, konfigurasi dinamis Admin & WR 1, logo WhatsApp SVG, Tahap 1-3 (Eligibilitas JAD/Serdos terpisah & filter pengumuman), Notifikasi Terpisah */
+/* core.js: sesi login persisten, konfigurasi dinamis Admin & WR 1, logo WhatsApp SVG, Tahap 1-5 (Eligibilitas JAD/Serdos terpisah, filter pengumuman, & hasil pengurusan) */
 
 const LOGO = document.querySelector('img').src;
 const $ = s => document.querySelector(s);
@@ -42,12 +42,18 @@ const ensureCfg = () => {
   }
 };
 
-// --- HELPER TAHAP 1-3: ELIGIBILITAS TERPISAH & STATUS PENGUMUMAN ---
+// --- HELPER TAHAP 1-5: ELIGIBILITAS TERPISAH, STATUS PENGUMUMAN, & HASIL ---
 const ensureTahap13 = () => {
   if (typeof D === 'undefined') return;
   if (!D.cfg) D.cfg = {};
   if (!D.cfg.buka) {
     D.cfg.buka = { j: true, s: true };
+  }
+  if (!Array.isArray(D.hasil)) {
+    D.hasil = []; // Tahap 5: [{ id, d, jenis: 'JAD'|'Serdos', hasil, ket, tg }]
+  }
+  if (!Array.isArray(D.mut)) {
+    D.mut = []; // Disiapkan untuk Tahap 6-7
   }
   if (Array.isArray(D.dos)) {
     D.dos.forEach(d => {
