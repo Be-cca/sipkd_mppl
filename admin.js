@@ -1,4 +1,4 @@
-/* admin.js: layar Admin BAAD (Menu Verifikasi Terpisah JAD & Serdos, Unduh per Kategori, Tombol Perbaikan, Pengumuman, & Ganti Akun Admin/WR 1) */
+/* admin.js: layar Admin BAAD (Tahap 1-3: Daftar Eligibilitas JAD/Serdos & Toggle Pengumuman, Verifikasi Terpisah, Unduh per Kategori, Ganti Akun Admin/WR 1) */
 const act = (id, ok, katOverride) => {
   const b = D.ber.find(x => x.id == id);
   const ct = $('#ct').value.trim();
@@ -20,28 +20,94 @@ const act = (id, ok, katOverride) => {
   toast(ok ? 'Berkas disetujui' : 'Status berkas diubah menjadi Perbaikan');
 };
 
+// Tahap 2: Toggle Eligibilitas Terpisah (JAD / Serdos)
+const setEligDosen = (id, jenis, val) => {
+  const d = D.dos.find(x => String(x.id) === String(id));
+  if (!d) return;
+  if (jenis === 'j') d.eligJ = val;
+  if (jenis === 's') d.eligS = val;
+  d.elig = !!(d.eligJ || d.eligS);
+  d.cekEligStatus = 'Sudah Dicek';
+
+  const label = jenis === 'j' ? 'JAD' : 'Serdos';
+  NJ(
+    d.id,
+    val ? 'g' : 'r',
+    label,
+    val ? `Masuk Daftar Eligibilitas ${label}` : `Belum Eligible ${label}`,
+    val
+      ? `Profil Anda telah diverifikasi Admin BAAD. Anda dinyatakan ELIGIBLE untuk pengurusan ${label}.`
+      : `Berdasarkan pengecekan profil oleh Admin BAAD, Anda saat ini belum masuk daftar eligibilitas ${label}.`
+  );
+  L(val ? 'g' : 'y', `Eligibilitas ${label}`, `${d.n} → ${val ? 'Eligible' : 'Belum Eligible'}`);
+  save();
+  toast(`${d.n}: ${label} = ${val ? 'Eligible' : 'Belum Eligible'}`);
+  draw(true);
+};
+
+// Kompatibilitas modal detail lama
 const setElig = (id, statusElig) => {
   const d = D.dos.find(x => String(x.id) === String(id));
   if (!d) return;
+  d.eligJ = statusElig;
+  d.eligS = statusElig;
   d.elig = statusElig;
+  d.cekEligStatus = 'Sudah Dicek';
   NJ(
     d.id,
     statusElig ? 'g' : 'y',
     'JAD',
     statusElig ? 'Status Ditetapkan Eligible' : 'Status Eligibilitas Diperbarui',
     statusElig
-      ? 'Selamat! Akun Anda kini Eligible dan dapat melengkapi berkas pengurusan JAD terlebih dahulu.'
+      ? 'Selamat! Akun Anda kini Eligible dan dapat melengkapi berkas pengurusan JAD & Serdos.'
       : 'Status diatur ke Belum Eligible (Tahap 1).'
   );
-  L(
-    statusElig ? 'g' : 'y',
-    'Admin mengubah status eligibilitas ' + d.n,
-    statusElig ? 'Menjadi Eligible' : 'Belum Eligible'
-  );
+  L(statusElig ? 'g' : 'y', 'Admin mengubah status eligibilitas ' + d.n, statusElig ? 'Menjadi Eligible' : 'Belum Eligible');
   save();
   cl();
   draw(true);
   toast(statusElig ? 'Dosen ditetapkan Eligible!' : 'Status diubah menjadi Belum Eligible');
+};
+
+// Tahap 3: Toggle Buka / Tutup Pengumuman JAD & Serdos
+const togBuka = k => {
+  ensureTahap13();
+  D.cfg.buka[k] = !D.cfg.buka[k];
+  const nm = k === 'j' ? 'Kenaikan JAD' : 'Serdos';
+  L(D.cfg.buka[k] ? 'g' : 'r', `Pengumuman ${nm}`, D.cfg.buka[k] ? 'Dibuka untuk dosen eligible' : 'Ditutup');
+  save();
+  toast(`Pengumuman ${nm} ${D.cfg.buka[k] ? 'dibuka' : 'ditutup'}`);
+  draw(true);
+};
+
+const renderTabEligibilitas = () => {
+  ensureTahap13();
+  const rows = D.dos.map(d => `
+    <div class="li" style="align-items:center">
+      <span class="dot ${isElig(d, 'j') || isElig(d, 's') ? 'g' : 'y'}">${isElig(d, 'j') || isElig(d, 's') ? '✓' : '…'}</span>
+      <div>
+        <b>${d.n}</b>
+        <small>${d.id} · ${d.pr} · ${d.jab} (${d.gol || '-'}) · KUM: ${d.kum || 0} · TMT: ${d.tmt || '-'}</small>
+        <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px">
+          ${d.profilLengkap ? bd('Profil Diisi Dosen', 'g') : bd('Belum Update Profil', '')}
+          ${isElig(d, 'j') ? bd('Eligible JAD', 'g') : bd('Belum JAD', 'r')}
+          ${isElig(d, 's') ? bd('Eligible Serdos', 'g') : bd('Belum Serdos', 'r')}
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+        <button type="button" class="btn ${isElig(d, 'j') ? 'w d' : ''}" style="min-height:32px;padding:0 10px;font-size:12px"
+          onclick="setEligDosen('${d.id}','j',${!isElig(d, 'j')})">
+          ${isElig(d, 'j') ? 'Cabut JAD' : 'Eligible JAD'}
+        </button>
+        <button type="button" class="btn ${isElig(d, 's') ? 'w d' : ''}" style="min-height:32px;padding:0 10px;font-size:12px"
+          onclick="setEligDosen('${d.id}','s',${!isElig(d, 's')})">
+          ${isElig(d, 's') ? 'Cabut Serdos' : 'Eligible Serdos'}
+        </button>
+      </div>
+    </div>
+  `).join('');
+
+  return c('Daftar Eligibilitas Dosen (JAD & Serdos)', rows || '<p class="note">Belum ada data dosen.</p>');
 };
 
 const out = id => {
@@ -63,7 +129,8 @@ const mk = (id, n, fk, p, j, gol, tmt, hp) => {
   if (!fk || !p) return toast('Fakultas dan program studi wajib diisi');
   if (!gol) return toast('Golongan wajib diisi');
   if (D.dos.some(d => d.id == id)) return toast('NIDN sudah terdaftar');
-  D.dos.push({ id, n, fk, pr: p, jab: j, gol, tmt: tmt || '', hp: hp || '', elig: j !== 'Tenaga Pengajar' });
+  const defElig = j !== 'Tenaga Pengajar';
+  D.dos.push({ id, n, fk, pr: p, jab: j, gol, tmt: tmt || '', hp: hp || '', elig: defElig, eligJ: defElig, eligS: defElig, kum: 0, noSk: '', profilLengkap: false });
   N(id, 'g', 'Akun dibuat', 'Selamat datang di SIPKD', 'Umum');
   L('g', 'Admin mendaftarkan ' + n, 'Registrasi ' + id + ' · ' + fk + ' / ' + p);
   save();
@@ -144,7 +211,6 @@ const sd = () => {
   toast('Batas waktu disimpan');
 };
 
-// --- FUNGSI GANTI DATA ADMIN BAAD & WR 1 ---
 const simpanAdminBaru = () => {
   ensureCfg();
   const nama = $('#adm-nama').value.trim();
@@ -181,7 +247,6 @@ const simpanWrBaru = () => {
   toast('Akun Wakil Rektor 1 (WR 1) berhasil diganti!');
 };
 
-// --- FUNGSI PENGUMUMAN ADMIN BAAD ---
 const kirimPengumuman = () => {
   const tujuan = $('#pg-tujuan').value;
   const kat    = $('#pg-kat').value;
@@ -218,17 +283,18 @@ const umumkanPeriodeMulai = () => {
 
   D.dos.forEach(d => {
     if (kat === 'Umum') {
-      NJ(d.id, 'g', 'JAD', 'Periode Kenaikan JAD Telah Dibuka', 'Segera unggah berkas JAD sebelum ' + fmt(D.dl.j) + '.');
-      NJ(d.id, 'g', 'Serdos', 'Periode Serdos Telah Dibuka', 'Segera lengkapi berkas JAD & Serdos sebelum ' + fmt(D.dl.s) + '.');
+      if (isElig(d, 'j')) NJ(d.id, 'g', 'JAD', 'Periode Kenaikan JAD Telah Dibuka', 'Segera unggah berkas JAD sebelum ' + fmt(D.dl.j) + '.');
+      if (isElig(d, 's')) NJ(d.id, 'g', 'Serdos', 'Periode Serdos Telah Dibuka', 'Segera lengkapi berkas JAD & Serdos sebelum ' + fmt(D.dl.s) + '.');
     } else {
-      NJ(d.id, 'g', kat, judul, isi);
+      const k = kat === 'Serdos' ? 's' : 'j';
+      if (isElig(d, k)) NJ(d.id, 'g', kat, judul, isi);
     }
   });
 
-  L('g', 'Admin mengumumkan periode ' + label + ' mulai', 'Terkirim ke seluruh dosen');
+  L('g', 'Admin mengumumkan periode ' + label + ' mulai', 'Terkirim ke dosen eligible');
   save();
   draw(true);
-  toast('Pengumuman periode mulai dikirim ke semua dosen!');
+  toast('Pengumuman dikirim hanya ke dosen yang Eligible!');
 };
 
 const umumkanDosenEligible = () => {
@@ -240,6 +306,8 @@ const umumkanDosenEligible = () => {
   if (!d) return toast('Dosen tidak ditemukan');
 
   d.elig = true;
+  d.eligJ = true;
+  d.eligS = true;
 
   NJ(
     d.id,
@@ -254,11 +322,10 @@ const umumkanDosenEligible = () => {
   toast('Status Eligible & pengumuman dikirim ke ' + d.n);
 };
 
-// --- Buka / Tutup Periode Serdos + Pengumuman Kuota ---
 const modalBukaSerdos = () => modal(`
   <h3>Buka Periode Serdos</h3>
   ${fi('Kuota (jumlah dosen yang dibuka)', 'kq', 'Mis. 10', 'number')}
-  <p class="note">Hanya dosen yang JAD-nya sudah terverifikasi yang dapat mengurus Serdos. Pengumuman kuota dikirim ke semua dosen.</p>
+  <p class="note">Hanya dosen yang JAD-nya sudah terverifikasi yang dapat mengurus Serdos. Pengumuman kuota dikirim ke dosen eligible Serdos.</p>
   <button class="btn" onclick="bukaSerdos()">Buka dan Umumkan</button>
   <button class="btn w" onclick="cl()">Batal</button>
 `);
@@ -267,18 +334,22 @@ const bukaSerdos = () => {
   const k = parseInt($('#kq').value, 10);
   if (!k || k < 1) return toast('Isi kuota minimal 1');
   D.srd = { buka: true, kuota: k };
-  const siap = D.dos.filter(d => isDosenEligible(d) && cekPelengkapanDosen(d.id).jVerifLengkap).length;
-  D.dos.forEach(d => NJ(d.id, 'g', 'Serdos', 'Periode Serdos dibuka',
+  ensureTahap13();
+  D.cfg.buka.s = true;
+  const siap = D.dos.filter(d => isElig(d, 's') && cekPelengkapanDosen(d.id).jVerifLengkap).length;
+  D.dos.filter(d => isElig(d, 's')).forEach(d => NJ(d.id, 'g', 'Serdos', 'Periode Serdos dibuka',
     'Kuota dibuka: ' + k + ' dosen. Batas ' + fmt(D.dl.s) + '. Syarat: JAD sudah terverifikasi.'));
   L('g', 'Admin membuka periode Serdos', 'Kuota ' + k + ' · ' + siap + ' dosen siap (JAD lengkap)');
   save();
   cl();
   draw(true);
-  toast('Serdos dibuka, kuota ' + k + ' diumumkan');
+  toast('Serdos dibuka, kuota ' + k + ' diumumkan ke dosen eligible');
 };
 
 const tutupSerdos = () => {
   D.srd = { buka: false, kuota: D.srd ? D.srd.kuota : 0 };
+  ensureTahap13();
+  D.cfg.buka.s = false;
   D.dos.forEach(d => NJ(d.id, 'y', 'Serdos', 'Periode Serdos ditutup', 'Pendaftaran Serdos telah ditutup.'));
   L('y', 'Admin menutup periode Serdos', '');
   save();
@@ -286,7 +357,6 @@ const tutupSerdos = () => {
   toast('Periode Serdos ditutup');
 };
 
-// --- Filter Fakultas, Prodi, dan Golongan ---
 const filterBarHtml = () => `
   <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">
     <select id="ff" onchange="filt()"><option value="">Semua fakultas</option>${Object.keys(FAK).map(f => '<option>' + f + '</option>').join('')}</select>
@@ -314,7 +384,7 @@ const detail = id => {
   const B = D.ber.filter(b => b.d == id);
   const sySList = getSyaratDosen(id, 's');
   const syJList = getSyaratDosen(id, 'j');
-  const isElig = d.elig !== false;
+  const isEligAll = isElig(d, 'j') || isElig(d, 's');
 
   const jenisSerdos = new Set(sySList.map(x => x.j).filter(Boolean));
   const jenisJad    = new Set(syJList.map(x => x.j).filter(Boolean));
@@ -330,12 +400,15 @@ const detail = id => {
   modal(`
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:4px">
       <h3 style="margin:0">${d.n}</h3>
-      ${bd(isElig ? 'Eligible (Tahap 2)' : 'Belum Eligible (Tahap 1)', isElig ? 'g' : 'r')}
+      <div style="display:flex;gap:4px">
+        ${bd(isElig(d, 'j') ? 'Eligible JAD' : 'Belum JAD', isElig(d, 'j') ? 'g' : 'r')}
+        ${bd(isElig(d, 's') ? 'Eligible Serdos' : 'Belum Serdos', isElig(d, 's') ? 'g' : 'r')}
+      </div>
     </div>
-    <p class="note" style="margin:0 0 12px">NIDN ${d.id} · ${d.jab} · Gol. ${d.gol || '-'} · TMT ${d.tmt ? fmt(d.tmt) : '-'} · ${d.fk || '-'} / ${d.pr}${d.hp ? ' · ' + d.hp : ''}</p>
+    <p class="note" style="margin:0 0 12px">NIDN ${d.id} · ${d.jab} · Gol. ${d.gol || '-'} · KUM ${d.kum || 0} · TMT ${d.tmt ? fmt(d.tmt) : '-'} · ${d.fk || '-'} / ${d.pr}${d.hp ? ' · ' + d.hp : ''}</p>
 
     <div style="border:1px solid var(--b);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:rgba(128,128,128,0.04)">
-      <p style="margin:0 0 6px"><b>${isElig ? '1. Pengurusan Kenaikan JAD (Wajib Selesai Dulu)' : '1. Syarat Eligible JAD'}</b> <b style="float:right">${pr(id, 'j')} dari ${syJList.length}</b></p>
+      <p style="margin:0 0 6px"><b>${isElig(d, 'j') ? '1. Pengurusan Kenaikan JAD (Wajib Selesai Dulu)' : '1. Syarat Eligible JAD'}</b> <b style="float:right">${pr(id, 'j')} dari ${syJList.length}</b></p>
       ${bar(pr(id, 'j') / (syJList.length || 1) * 100, '#C2570C')}
       ${SYs(id, 'j').map(x => li(...x)).join('')}
       <p style="margin:10px 0 4px;font-size:12.5px"><b>Berkas JAD diunggah (${berJad.length})</b></p>
@@ -343,7 +416,7 @@ const detail = id => {
     </div>
 
     <div style="border:1px solid var(--b);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:rgba(128,128,128,0.04)">
-      <p style="margin:0 0 6px"><b>${isElig ? '2. Pengurusan Serdos (Terbuka Setelah JAD Lengkap)' : '2. Syarat Eligible Serdos'}</b> <b style="float:right">${pr(id, 's')} dari ${sySList.length}</b></p>
+      <p style="margin:0 0 6px"><b>${isElig(d, 's') ? '2. Pengurusan Serdos (Terbuka Setelah JAD Lengkap)' : '2. Syarat Eligible Serdos'}</b> <b style="float:right">${pr(id, 's')} dari ${sySList.length}</b></p>
       ${bar(pr(id, 's') / (sySList.length || 1) * 100)}
       ${SYs(id, 's').map(x => li(...x)).join('')}
       <p style="margin:10px 0 4px;font-size:12.5px"><b>Berkas Serdos diunggah (${berSerdos.length})</b></p>
@@ -351,8 +424,8 @@ const detail = id => {
     </div>
 
     <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px">
-      ${!isElig
-        ? `<button class="btn" onclick="setElig('${id}', true)">Tetapkan Eligible (Lanjut Pengurusan)</button>`
+      ${!isEligAll
+        ? `<button class="btn" onclick="setElig('${id}', true)">Tetapkan Eligible (JAD &amp; Serdos)</button>`
         : `<button class="btn w" onclick="setElig('${id}', false)">Set Belum Eligible</button>`}
       <button class="btn w" onclick="cl();L('y','Admin mereset sandi',dn('${id}'));save();toast('Sandi direset ke NIDN')">Reset Sandi Dosen</button>
       <button class="btn w d" onclick="out('${id}')">Keluarkan</button>
@@ -361,7 +434,6 @@ const detail = id => {
   `);
 };
 
-// --- Cache Blob URL & Konversi DataURL ---
 const _blobCache = {};
 const getBlobUrl = v => {
   if (!v || !v.url) return '';
@@ -384,13 +456,11 @@ const dataUrlToBlob = async dataUrl => {
   return await res.blob();
 };
 
-// Helper cek apakah berkas termasuk kategori pengurusan tertentu ('JAD' | 'Serdos')
 const isBerkasKategori = (b, kat) => {
   const kode = kat === 'Serdos' ? 's' : 'j';
   return getSyaratDosen(b.d, kode).some(x => x.j === b.t);
 };
 
-// --- Unduh Berkas Satuan ke Folder Pengurusan (JAD / Serdos) ---
 const dlToDosenFolder = async (id, katOverride) => {
   const v = D.ber.find(x => x.id == id);
   if (!v || !v.url) return toast('Berkas tidak memiliki lampiran fisik');
@@ -425,7 +495,6 @@ const dlToDosenFolder = async (id, katOverride) => {
   toast('Mengunduh ' + a.download);
 };
 
-// --- Unduh Semua Berkas Milik Dosen Sesuai Pengurusan (JAD / Serdos) ---
 const dlAllKategoriDosen = async (dosenId, kat) => {
   const list = D.ber.filter(b => String(b.d) === String(dosenId) && isBerkasKategori(b, kat) && b.url);
   if (!list.length) return toast('Tidak ada lampiran fisik berkas ' + kat + ' untuk dosen ini');
@@ -464,7 +533,6 @@ const dlAllKategoriDosen = async (dosenId, kat) => {
   toast('Mengunduh ' + list.length + ' berkas ' + kat + ' (' + dn(dosenId) + ')');
 };
 
-// --- Renderer PDF & Gambar Fit-to-Page dengan Zoom In / Zoom Out / Reset Fit ---
 const _pdfState = {};
 const _imgZoom  = {};
 
@@ -615,7 +683,6 @@ const renderPreview = (v, katOverride) => {
   '</div>';
 };
 
-// --- Halaman Verifikasi Terpisah Per Pengurusan ('JAD' | 'Serdos') ---
 const renderVerifKategori = kat => {
   const k = S.vt || 'm';
   const statusList = VT[k][1];
@@ -667,7 +734,6 @@ const renderVerifKategori = kat => {
   `];
 };
 
-// --- Ekspor Excel (.xls) termasuk kolom Fakultas & Golongan ---
 const ex = () => {
   const tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
   const rows = D.dos.map((d, i) => {
@@ -717,7 +783,6 @@ const ex = () => {
   toast('File Excel (.xls) berhasil diunduh');
 };
 
-// --- Cetak PDF Berwarna & Berkepala Surat ---
 const prtLap = () => {
   if (!$('#sipkd-print-css')) {
     const st = document.createElement('style');
@@ -728,11 +793,10 @@ const prtLap = () => {
   window.print();
 };
 
-// --- Tampilan Halaman Laporan Lengkap ---
 const lapAdmin = () => {
   const tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-  const elS = D.dos.filter(d => d.elig !== false).length;
-  const nonEl = D.dos.filter(d => d.elig === false).length;
+  const elJ = D.dos.filter(d => isElig(d, 'j')).length;
+  const elS = D.dos.filter(d => isElig(d, 's')).length;
   const prodiRows = PRODI.map(p => {
     const ds = D.dos.filter(d => d.pr == p);
     const avg = ds.length ? Math.round(ds.reduce((a, b) => a + pct(b.id), 0) / ds.length) : 0;
@@ -748,7 +812,7 @@ const lapAdmin = () => {
     <div class="grid">
       ${c('Kelengkapan Persyaratan per Prodi', prodiRows)}
       ${c('Cetak dan Ekspor', `
-        <p class="note" style="margin:0 0 12px">Ringkasan: <b>${D.dos.length}</b> Dosen · <b>${elS}</b> Eligible (Tahap 2) · <b>${nonEl}</b> Belum Eligible (Tahap 1)</p>
+        <p class="note" style="margin:0 0 12px">Ringkasan: <b>${D.dos.length}</b> Dosen · <b>${elJ}</b> Eligible JAD · <b>${elS}</b> Eligible Serdos</p>
         <div class="no-print" style="display:flex;flex-direction:column;gap:8px">
           <button class="btn" onclick="prtLap()">Cetak / Simpan PDF (Berwarna)</button>
           <button class="btn w" onclick="ex()">Unduh Laporan Excel (.xls)</button>
@@ -782,7 +846,7 @@ P.admin = {
       c('Periode Serdos & Kuota ' + bd(srdAktif ? 'Dibuka · Kuota ' + D.srd.kuota : 'Ditutup', srdAktif ? 'g' : 'r'), `
         <p class="note" style="margin:0 0 10px">${srdAktif
           ? 'Periode Serdos sedang dibuka dengan kuota <b>' + D.srd.kuota + '</b> dosen (terisi ' + terisiSerdos() + '). Hanya dosen dengan berkas JAD terverifikasi yang dapat mengurus Serdos.'
-          : 'Periode Serdos belum dibuka. Klik tombol di bawah untuk membuka periode dan mengumumkan kuota ke seluruh dosen.'}</p>
+          : 'Periode Serdos belum dibuka. Klik tombol di bawah untuk membuka periode dan mengumumkan kuota ke dosen eligible.'}</p>
         <div style="display:flex;flex-wrap:wrap;gap:8px">
           <button class="btn" onclick="modalBukaSerdos()">${srdAktif ? 'Ubah Kuota / Umumkan Ulang' : 'Buka Periode Serdos'}</button>
           ${srdAktif ? '<button class="btn w d" onclick="tutupSerdos()">Tutup Periode Serdos</button>' : ''}
@@ -794,22 +858,33 @@ P.admin = {
         return li('y', dn(b.d), '[' + jns + '] ' + b.t + ' · ' + b.tg, `<button class="btn w" onclick="S.sel=${b.id};S.vt='m';S.pg='${targetPg}';draw()">Tinjau</button>`);
       }).join('') || '<p class="note" style="margin:0">Semua berkas sudah diverifikasi.</p>')];
   },
-  dosen: () => ['Kelola', 'Data Dosen', c('', `
-    <div style="display:flex;gap:10px;margin-bottom:10px">
-      <input id="q" placeholder="Cari dosen: nama atau NIDN" oninput="filt()">
-      <button class="btn" style="white-space:nowrap" onclick="add()">Tambah Dosen</button>
-    </div>
-    ${filterBarHtml()}
-    <div style="overflow-x:auto">
-      <table style="margin-top:6px">
-        <tr><th>Nama &amp; Fakultas/Prodi</th><th>NIDN</th><th>Jabatan &amp; Gol.</th><th>JAD</th><th>Serdos</th></tr>
-        <tbody id="tb">
-          ${D.dos.map(d => `<tr class="cl" onclick="detail('${d.id}')"><td><b>${d.n}</b><br><small class="note">${d.fk || '-'} · ${d.pr}</small></td><td>${d.id}</td><td>${d.jab} (${d.gol || '-'})</td><td>${bd(es(d.id, 'j'), kb(es(d.id, 'j')))}</td><td>${bd(es(d.id, 's'), kb(es(d.id, 's')))}</td></tr>`).join('')}
-        </tbody>
-      </table>
-    </div>
-    <p class="note">Klik baris untuk melihat detail dosen atau menetapkan status Eligible.</p>
-  `)],
+
+  // Tahap 2: Menu Data Dosen dengan Tab Semua Data & Daftar Eligibilitas
+  dosen: () => {
+    const tabDos = S.tab.dos || 'semua';
+    const htmlSemua = c('', `
+      <div style="display:flex;gap:10px;margin-bottom:10px">
+        <input id="q" placeholder="Cari dosen: nama atau NIDN" oninput="filt()">
+        <button class="btn" style="white-space:nowrap" onclick="add()">Tambah Dosen</button>
+      </div>
+      ${filterBarHtml()}
+      <div style="overflow-x:auto">
+        <table style="margin-top:6px">
+          <tr><th>Nama &amp; Fakultas/Prodi</th><th>NIDN</th><th>Jabatan &amp; Gol.</th><th>JAD</th><th>Serdos</th></tr>
+          <tbody id="tb">
+            ${D.dos.map(d => `<tr class="cl" onclick="detail('${d.id}')"><td><b>${d.n}</b><br><small class="note">${d.fk || '-'} · ${d.pr}</small></td><td>${d.id}</td><td>${d.jab} (${d.gol || '-'})</td><td>${bd(es(d.id, 'j'), kb(es(d.id, 'j')))}</td><td>${bd(es(d.id, 's'), kb(es(d.id, 's')))}</td></tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Klik baris untuk melihat detail dosen atau menetapkan status Eligible.</p>
+    `);
+
+    return ['Kelola', 'Data Dosen & Daftar Eligibilitas',
+      tabs([['semua', 'Semua Data Dosen'], ['elig', 'Daftar Eligibilitas Dosen']], 'dos') +
+      (tabDos === 'elig' ? renderTabEligibilitas() : htmlSemua)
+    ];
+  },
+
   syarat: () => {
     const k = S.tab.as || 'j';
     return ['Kelola', 'Daftar Persyaratan Pengurusan (Tahap 2)',
@@ -817,54 +892,68 @@ P.admin = {
       c('', (D.sy[k].map((x, i) => li('', x.t, 'Berkas: ' + (x.j || 'Data dosen'), `<div style="display:flex;align-items:center;gap:8px">${bd('Aktif', 'g')}<button class="btn w d" style="min-height:32px;padding:0 10px;font-size:12px" onclick="delSy('${k}',${i})">Hapus</button></div>`)).join('') || '<p class="note" style="margin:0">Belum ada persyaratan.</p>') + `<button class="btn" style="margin-top:12px" onclick="addS()">Tambah Persyaratan</button>`)
     ];
   },
-  batas: () => ['Diatur oleh admin BAAD', 'Pengumuman', `
-    <div class="grid">
-      ${c('Buat & Kirim Pengumuman', `
-        <label>Tujuan Penerima</label>
-        <select id="pg-tujuan">
-          <option value="ALL">Semua Dosen (${D.dos.length} Dosen)</option>
-          ${D.dos.map(d => `<option value="${d.id}">${d.n} (${d.id}) · ${d.elig !== false ? 'Eligible' : 'Belum Eligible'}</option>`).join('')}
-        </select>
 
-        <label>Kategori Pengumuman</label>
-        <select id="pg-kat">
-          <option value="Umum">Umum (Serdos &amp; JAD)</option>
-          <option value="JAD">Kenaikan JAD</option>
-          <option value="Serdos">Sertifikasi Dosen (Serdos)</option>
-        </select>
-
-        ${fi('Judul Pengumuman', 'pg-judul', 'Mis. Jadwal Sosialisasi atau Pengumuman Berkas')}
-        <label>Isi Pengumuman</label>
-        <textarea id="pg-isi" rows="3" placeholder="Tulis isi pesan pengumuman untuk dosen…"></textarea>
-
-        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
-          <button type="button" class="btn" onclick="kirimPengumuman()">Kirim Pengumuman</button>
+  // Tahap 3: Pengumuman dilengkapi Kontrol Status Pembukaan JAD & Serdos
+  batas: () => {
+    ensureTahap13();
+    return ['Diatur oleh admin BAAD', 'Pengumuman', `
+      ${c('Status Pembukaan Pengumuman (Filter Dosen Eligible)', `
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button type="button" class="btn ${D.cfg.buka.j ? '' : 'w'}" onclick="togBuka('j')">
+            JAD: ${D.cfg.buka.j ? 'DIBUKA (Klik untuk Tutup)' : 'DITUTUP (Klik untuk Buka)'}
+          </button>
+          <button type="button" class="btn ${D.cfg.buka.s ? '' : 'w'}" onclick="togBuka('s')">
+            Serdos: ${D.cfg.buka.s ? 'DIBUKA (Klik untuk Tutup)' : 'DITUTUP (Klik untuk Buka)'}
+          </button>
         </div>
+        <p class="note" style="margin:8px 0 0">Pengumuman pengurusan berkas hanya akan tampil di beranda dosen yang sudah masuk <b>Daftar Eligibilitas</b> pada kategori yang dibuka.</p>
+      `)}
+      <div class="grid">
+        ${c('Buat & Kirim Pengumuman', `
+          <label>Tujuan Penerima</label>
+          <select id="pg-tujuan">
+            <option value="ALL">Semua Dosen (${D.dos.length} Dosen)</option>
+            ${D.dos.map(d => `<option value="${d.id}">${d.n} (${d.id}) · JAD:${isElig(d,'j')?'Eligible':'Belum'} · Serdos:${isElig(d,'s')?'Eligible':'Belum'}</option>`).join('')}
+          </select>
 
-        <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--b)">
-          <small class="note" style="display:block;margin:0 0 8px"><b>Tombol Pengumuman Cepat:</b></small>
-          <div style="display:flex;flex-wrap:wrap;gap:8px">
-            <button type="button" class="btn w" onclick="umumkanPeriodeMulai()">Umumkan Periode Mulai (Semua Dosen)</button>
-            <button type="button" class="btn w" onclick="umumkanDosenEligible()">Umumkan Sudah Eligible (Dosen Terpilih)</button>
+          <label>Kategori Pengumuman</label>
+          <select id="pg-kat">
+            <option value="Umum">Umum (Serdos &amp; JAD)</option>
+            <option value="JAD">Kenaikan JAD</option>
+            <option value="Serdos">Sertifikasi Dosen (Serdos)</option>
+          </select>
+
+          ${fi('Judul Pengumuman', 'pg-judul', 'Mis. Jadwal Sosialisasi atau Pengumuman Berkas')}
+          <label>Isi Pengumuman</label>
+          <textarea id="pg-isi" rows="3" placeholder="Tulis isi pesan pengumuman untuk dosen…"></textarea>
+
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
+            <button type="button" class="btn" onclick="kirimPengumuman()">Kirim Pengumuman</button>
           </div>
-          <small class="note" style="display:block;margin-top:6px">
-            *Tombol <b>Umumkan Sudah Eligible</b> akan mengirim notifikasi sekaligus mengaktifkan status dosen terpilih agar bisa langsung mengurus berkas Tahap 2.
-          </small>
-        </div>
-      `)}
 
-      ${c('Batas Pengumpulan Berkas', `
-        <p style="margin:0 0 6px"><b>Kenaikan Jabatan Akademik</b> ${dlb('j')}</p>
-        ${fi('Batas unggah dokumen JAD', 'dj', '', 'date', D.dl.j)}
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--b)">
+            <small class="note" style="display:block;margin:0 0 8px"><b>Tombol Pengumuman Cepat:</b></small>
+            <div style="display:flex;flex-wrap:wrap;gap:8px">
+              <button type="button" class="btn w" onclick="umumkanPeriodeMulai()">Umumkan Periode Mulai (Hanya Eligible)</button>
+              <button type="button" class="btn w" onclick="umumkanDosenEligible()">Umumkan Sudah Eligible (Dosen Terpilih)</button>
+            </div>
+          </div>
+        `)}
 
-        <p style="margin:14px 0 6px"><b>Sertifikasi Dosen (Serdos)</b> ${dlb('s')}</p>
-        ${fi('Batas unggah dokumen Serdos', 'ds', '', 'date', D.dl.s)}
+        ${c('Batas Pengumpulan Berkas', `
+          <p style="margin:0 0 6px"><b>Kenaikan Jabatan Akademik</b> ${dlb('j')}</p>
+          ${fi('Batas unggah dokumen JAD', 'dj', '', 'date', D.dl.j)}
 
-        <button type="button" class="btn" style="margin-top:14px" onclick="sd()">Simpan Batas Waktu</button>
-        <p class="note">Setelah batas waktu, dosen tidak dapat mengunggah berkas. Perpanjangan hanya oleh admin.</p>
-      `)}
-    </div>
-  `],
+          <p style="margin:14px 0 6px"><b>Sertifikasi Dosen (Serdos)</b> ${dlb('s')}</p>
+          ${fi('Batas unggah dokumen Serdos', 'ds', '', 'date', D.dl.s)}
+
+          <button type="button" class="btn" style="margin-top:14px" onclick="sd()">Simpan Batas Waktu</button>
+          <p class="note">Setelah batas waktu, dosen tidak dapat mengunggah berkas. Perpanjangan hanya oleh admin.</p>
+        `)}
+      </div>
+    `];
+  },
+
   verif_jad:    () => renderVerifKategori('JAD'),
   verif_serdos: () => renderVerifKategori('Serdos'),
   reg: () => ['Dikelola admin BAAD', 'Registrasi dan Keluar', `
